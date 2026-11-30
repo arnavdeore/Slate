@@ -12,7 +12,9 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Never cancel a deploy that is already running: killing it mid-flight can discard the built
+  # artifact and leave the live site on an old version. GitHub recommends false for Pages.
+  cancel-in-progress: false
 
 jobs:
   deploy:
