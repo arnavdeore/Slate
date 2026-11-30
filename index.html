@@ -13,7 +13,20 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown ONLY if the app never starts: React's createRoot replaces these children on mount.
+           Without it, any startup failure is a blank white page with nothing to go on. -->
+      <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 30rem; margin: 18vh auto; padding: 0 1.5rem; color: #1b2438; text-align: center; line-height: 1.6">
+        <h1 style="font-size: 1.25rem; margin: 0 0 0.5rem">Slate could not start</h1>
+        <p style="margin: 0 0 1rem; color: #5b667d">
+          If the site was just updated, your browser may still be holding the old version.
+          Press <strong>Ctrl+Shift+R</strong> (<strong>Cmd+Shift+R</strong> on a Mac) to reload it properly.
+        </p>
+        <p style="margin: 0; color: #5b667d; font-size: 0.875rem">
+          If that does not help, check your internet connection, then open the browser console to see the error.
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
