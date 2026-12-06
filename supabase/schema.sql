@@ -32,6 +32,11 @@ create table public.tasks (
   estimate_hours numeric(5, 2) not null default 0 check (estimate_hours >= 0 and estimate_hours <= 999),
   -- Empty until the task is Done.
   completed_on   date,
+  -- What actually happened, typed by the user. A record only: the on-time score never reads these two.
+  started_on     date,
+  finished_on    date,
+  -- The moment the task was marked Completed, to the second. Stamped by the trigger below, never by the app.
+  submitted_at   timestamptz,
   notes          text not null default '',
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
@@ -40,6 +45,8 @@ create table public.tasks (
   constraint tasks_tentative_before_fixed check (tentative_date is null or tentative_date <= fixed_date),
   -- You cannot plan to begin a task after it is already due.
   constraint tasks_start_before_fixed check (start_date is null or start_date <= fixed_date),
+  -- If both are filled in, you cannot have finished before you began.
+  constraint tasks_started_before_finished check (started_on is null or finished_on is null or started_on <= finished_on),
   -- completed_on is set exactly when the status is Done.
   constraint tasks_done_has_completed_on check ((status = 'completed') = (completed_on is not null))
 );
@@ -95,6 +102,35 @@ $$;
 create trigger tasks_set_updated_at
   before update on public.tasks
   for each row execute function public.set_updated_at();
+
+-- Stamps tasks.submitted_at when a task becomes Completed, and clears it if the task is reopened. Done in the database,
+-- not the app, because the app changes status in three places and a trigger cannot be forgotten in one of them.
+-- INSERT is handled separately: there is no `old` row then, and reading old.status during an insert can fail.
+create function public.stamp_submitted_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'completed' then
+      new.submitted_at = coalesce(new.submitted_at, now());
+    else
+      new.submitted_at = null;
+    end if;
+  elsif new.status = 'completed' and old.status is distinct from 'completed' then
+    new.submitted_at = coalesce(new.submitted_at, now());
+  elsif new.status <> 'completed' then
+    new.submitted_at = null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger tasks_stamp_submitted_at
+  before insert or update of status on public.tasks
+  for each row execute function public.stamp_submitted_at();
+revoke execute on function public.stamp_submitted_at() from public, anon, authenticated;
 
 create trigger user_settings_set_updated_at
   before update on public.user_settings

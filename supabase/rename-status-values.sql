@@ -23,6 +23,17 @@ alter table public.eod_updates  drop constraint if exists eod_updates_status_aft
 -- 2. The column default still says 'todo'; drop it while the rows are rewritten.
 alter table public.tasks alter column status drop default;
 
+-- 2b. If the "marked completed" timestamp trigger exists (supabase/add-actual-dates.sql), switch it off while the
+-- words are rewritten. Otherwise it sees each old task "becoming" Completed and stamps it with TODAY, which would
+-- make every task you finished earlier claim it was completed at the moment of this migration. The guard lets this
+-- file also run on a database that never had the trigger.
+do $$
+begin
+  if exists (select 1 from pg_trigger where tgname = 'tasks_stamp_submitted_at' and tgrelid = 'public.tasks'::regclass) then
+    alter table public.tasks disable trigger tasks_stamp_submitted_at;
+  end if;
+end $$;
+
 -- 3. Rewrite the stored words.
 update public.tasks       set status       = case status
                                                when 'todo'    then 'pending'
@@ -45,6 +56,14 @@ alter table public.tasks
 alter table public.eod_updates
   add constraint eod_updates_status_after_check check (status_after in ('pending', 'progress', 'uat', 'completed'));
 alter table public.tasks alter column status set default 'pending';
+
+-- Put the timestamp trigger back on (same guard as above).
+do $$
+begin
+  if exists (select 1 from pg_trigger where tgname = 'tasks_stamp_submitted_at' and tgrelid = 'public.tasks'::regclass) then
+    alter table public.tasks enable trigger tasks_stamp_submitted_at;
+  end if;
+end $$;
 
 commit;
 
