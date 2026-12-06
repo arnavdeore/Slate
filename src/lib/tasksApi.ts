@@ -18,10 +18,14 @@ type TaskRow = {
   category: CategoryKey
   priority: Priority
   status: TaskStatus
+  start_date: string | null
   tentative_date: string | null
   fixed_date: string
   estimate_hours: number | string
   completed_on: string | null
+  started_on: string | null
+  finished_on: string | null
+  submitted_at: string | null
   notes: string
   repeat_rule: RepeatRule | null
   repeat_days: number[] | null
@@ -63,12 +67,16 @@ function toTask(row: TaskRow, loggedHours: number): Task {
     title: row.title,
     category: row.category,
     priority: row.priority,
+    start: row.start_date ?? '',
     tentative: row.tentative_date ?? '',
     fixed: row.fixed_date,
     status: row.status,
     estimateHours: Number(row.estimate_hours),
     loggedHours: Math.round(loggedHours * 100) / 100,
     completedOn: row.completed_on ?? '',
+    startedOn: row.started_on ?? '',
+    finishedOn: row.finished_on ?? '',
+    submittedAt: row.submitted_at ?? '',
     notes: row.notes,
     repeat: row.repeat_rule ?? '',
     repeatDays: row.repeat_days ?? [],
@@ -138,6 +146,9 @@ export async function insertTask(newTask: NewTask, today: string): Promise<Task>
       category: newTask.category,
       priority: newTask.priority,
       status: newTask.status,
+      start_date: newTask.start || null,
+      started_on: newTask.startedOn || null,
+      finished_on: newTask.finishedOn || null,
       tentative_date: newTask.tentative || null,
       fixed_date: newTask.fixed,
       estimate_hours: newTask.estimateHours,
@@ -164,6 +175,9 @@ export async function updateTask(id: string, edits: TaskEdits, completedOn: stri
       title: edits.title,
       category: edits.category,
       priority: edits.priority,
+      start_date: edits.start || null,
+      started_on: edits.startedOn || null,
+      finished_on: edits.finishedOn || null,
       tentative_date: edits.tentative || null,
       fixed_date: edits.fixed,
       estimate_hours: edits.estimateHours,
@@ -177,29 +191,34 @@ export async function updateTask(id: string, edits: TaskEdits, completedOn: stri
 }
 
 /**
- * Creates the next copy of a repeating task, due after `finishedOn` so a late finish never makes an overdue copy.
+ * Creates the next copy of a repeating task, due after `markedOn` so a late finish never makes an overdue copy.
  * The new copy starts at To do with no hours and no EOD updates; the gap between the tentative and fixed dates is kept.
  * Resolves to null when the task does not repeat (or the rule cannot give a date), so the caller can always call it.
  */
-export async function repeatTask(task: Task, finishedOn: string): Promise<Task | null> {
+export async function repeatTask(task: Task, markedOn: string): Promise<Task | null> {
   if (!task.repeat) return null
-  const fixed = nextDueAfter(task.fixed, task.repeat, task.repeatDays, finishedOn)
+  const fixed = nextDueAfter(task.fixed, task.repeat, task.repeatDays, markedOn)
   if (!fixed) return null
-  // Keep the tentative date the same number of days before the fixed date as it was on this copy.
+  // Keep the start and tentative dates the same number of days before the fixed date as they were on this copy.
   const gap = task.tentative ? daysBetween(task.tentative, task.fixed) : 0
+  const startGap = task.start ? daysBetween(task.start, task.fixed) : 0
   const next: NewTask = {
     title: task.title,
     category: task.category,
     priority: task.priority,
+    start: task.start ? addDays(fixed, -startGap) : '',
     tentative: task.tentative ? addDays(fixed, -gap) : '',
     fixed,
+    // A fresh copy has not been started or finished yet, whatever the task it came from recorded.
+    startedOn: '',
+    finishedOn: '',
     status: 'pending',
     estimateHours: task.estimateHours,
     notes: task.notes,
     repeat: task.repeat,
     repeatDays: task.repeatDays,
   }
-  return insertTask(next, finishedOn)
+  return insertTask(next, markedOn)
 }
 
 /** Deletes a task. Its EOD updates are deleted with it (the database does this, see supabase/schema.sql). */

@@ -21,6 +21,9 @@ type Form = {
   title: string
   category: CategoryKey
   priority: Priority
+  start: string
+  startedOn: string
+  finishedOn: string
   tentative: string
   fixed: string
   /** Kept as text while typing; turned into a number when the form is checked. */
@@ -35,6 +38,9 @@ const BLANK: Form = {
   title: '',
   category: 'dev',
   priority: 'medium',
+  start: '',
+  startedOn: '',
+  finishedOn: '',
   tentative: '',
   fixed: '',
   estimate: '',
@@ -52,6 +58,13 @@ function check(form: Form): string[] {
   if (form.tentative && form.fixed && form.tentative > form.fixed) {
     errors.push('The tentative date should not be after the fixed date.')
   }
+  // Checked here as well as in the database, so the message is plain instead of a rejected save.
+  if (form.startedOn && form.finishedOn && form.startedOn > form.finishedOn) {
+    errors.push('You cannot have finished the task before you started it.')
+  }
+  if (form.start && form.fixed && form.start > form.fixed) {
+    errors.push('The start date should not be after the fixed date.')
+  }
   const estimate = form.estimate === '' ? 0 : Number(form.estimate)
   if (Number.isNaN(estimate) || estimate < 0) errors.push('Estimated hours must be zero or more.')
   if (form.repeat === 'custom' && form.repeatDays.length === 0) errors.push('Tick at least one day to repeat on.')
@@ -64,6 +77,9 @@ function formFrom(task: Task): Form {
     title: task.title,
     category: task.category,
     priority: task.priority,
+    start: task.start,
+    startedOn: task.startedOn,
+    finishedOn: task.finishedOn,
     tentative: task.tentative,
     fixed: task.fixed,
     estimate: task.estimateHours ? String(task.estimateHours) : '',
@@ -113,6 +129,9 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
       title: form.title.trim(),
       category: form.category,
       priority: form.priority,
+      start: form.start,
+      startedOn: form.startedOn,
+      finishedOn: form.finishedOn,
       tentative: form.tentative,
       fixed: form.fixed,
       status: form.status,
@@ -207,8 +226,19 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
         </div>
 
         <div className="grp">
-          <span className="grph">Deadlines</span>
-          <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
+          <span className="grph">Dates</span>
+          {/* In the order they happen: when you mean to begin, your own target, the commitment. Start is a plain
+              field on purpose - the dashed-blue and pink-red language belongs to the two DEADLINES. */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-[18px]">
+            <label className="lbl">
+              Planned start
+              <input
+                className="fld"
+                type="date"
+                value={form.start}
+                onChange={(event) => set('start', event.target.value)}
+              />
+            </label>
             <label className="lbl">
               Tentative deadline
               <input
@@ -229,7 +259,38 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
             </label>
           </div>
           <p className="m-0 text-[13px] leading-[1.6] text-muted">
-            Tentative is your own target and can move. Fixed is the committed date and drives your on-time score.
+            Planned start and Tentative are optional and only for you. Fixed is the committed date, and the only one
+            your on-time score is measured against.
+          </p>
+        </div>
+
+        <div className="grp">
+          <span className="grph">What actually happened</span>
+          {/* Your own record of the real dates. Nothing here is scored: the on-time figure still counts the day a
+              task was MARKED Completed, which Slate stamps for you along with the time. */}
+          <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
+            <label className="lbl">
+              Actually started
+              <input
+                className="fld"
+                type="date"
+                value={form.startedOn}
+                onChange={(event) => set('startedOn', event.target.value)}
+              />
+            </label>
+            <label className="lbl">
+              Actually finished
+              <input
+                className="fld"
+                type="date"
+                value={form.finishedOn}
+                onChange={(event) => set('finishedOn', event.target.value)}
+              />
+            </label>
+          </div>
+          <p className="m-0 text-[13px] leading-[1.6] text-muted">
+            Both optional, and just your record of when the work really happened. Your on-time score still counts the
+            day you mark the task Completed, and Slate saves that moment with the time.
           </p>
         </div>
 

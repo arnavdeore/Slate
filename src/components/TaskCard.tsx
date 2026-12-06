@@ -132,6 +132,10 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
       <h3 className="m-0 text-base font-semibold leading-[1.3] tracking-[-0.01em]">{task.title}</h3>
 
       <div className="flex flex-wrap gap-1.5">
+        {/* Plain grey on purpose: the dashed-blue and pink-red chips mean DEADLINES, and a start date is neither. */}
+        {task.start && task.status !== 'completed' && (
+          <span className="dchip bg-[#EEF1F6] text-muted-2">Start {formatIso(task.start)}</span>
+        )}
         <span className="dchip tentc">Tentative {formatIso(task.tentative)}</span>
         <span className="dchip fixc">Fixed {formatIso(task.fixed)}</span>
       </div>

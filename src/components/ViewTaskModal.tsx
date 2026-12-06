@@ -2,7 +2,7 @@ import { categoryNames } from '../data/dashboard'
 import type { CategoryKey } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
 import type { EodUpdate, Priority, Task } from '../data/tasks'
-import { daysBetween, formatIso, weekdayOfIso } from '../lib/dates'
+import { daysBetween, formatIso, formatStamp, weekdayOfIso } from '../lib/dates'
 import { MOOD_COLOUR } from './moodColours'
 import Modal from './Modal'
 import { SHEET_FOOTER } from './sheetFooter'
@@ -78,6 +78,15 @@ export default function ViewTaskModal({ task, updates, today, onClose, onEdit, o
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
           <div className="flex flex-col gap-2 rounded-[20px] bg-[#F4F7FD] px-[18px] py-[14px]">
+            <span className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-muted">Planned start</span>
+            {task.start ? (
+              <span className="dchip self-start bg-[#EEF1F6] text-muted-2">{formatIso(task.start)}</span>
+            ) : (
+              <span className="text-sm text-muted">Not set</span>
+            )}
+            <span className="text-xs text-muted">When you plan to begin.</span>
+          </div>
+          <div className="flex flex-col gap-2 rounded-[20px] bg-[#F4F7FD] px-[18px] py-[14px]">
             <span className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-muted">Tentative target</span>
             {task.tentative ? (
               <span className="dchip tentc self-start">{formatIso(task.tentative)}</span>
@@ -106,6 +115,27 @@ export default function ViewTaskModal({ task, updates, today, onClose, onEdit, o
             </span>
           </div>
         </div>
+
+        {/* What actually happened. Shown only when there is something to show, so an untouched task stays short. */}
+        {(task.startedOn || task.finishedOn || task.submittedAt) && (
+          <div className="flex flex-wrap gap-x-8 gap-y-2 rounded-[20px] bg-[#F4F7FD] px-[18px] py-[14px]">
+            {task.startedOn && (
+              <span className="text-[13px] text-muted">
+                Actually started <strong className="font-semibold text-ink">{formatIso(task.startedOn)}</strong>
+              </span>
+            )}
+            {task.finishedOn && (
+              <span className="text-[13px] text-muted">
+                Actually finished <strong className="font-semibold text-ink">{formatIso(task.finishedOn)}</strong>
+              </span>
+            )}
+            {task.submittedAt && (
+              <span className="text-[13px] text-muted">
+                Marked completed <strong className="font-semibold text-ink">{formatStamp(task.submittedAt)}</strong>
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-col gap-2">
           <span className="px-1 text-[13px] font-bold text-muted">Notes</span>

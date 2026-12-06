@@ -1,4 +1,5 @@
-import { FIXED_TARGET_PERCENT, periodPhrase } from '../data/performance'
+import { useProfile } from '../lib/profileContext'
+import { periodPhrase } from '../data/performance'
 import type { Period } from '../data/performance'
 import type { PeriodSummary } from '../lib/performanceStats'
 
@@ -92,9 +93,10 @@ function DelayRuler({ days }: { days: number }) {
  * Goes beyond design/Performance.dc.html (Arnav asked for more visual, more meaningful graphics); the card colours are the design's.
  */
 export default function DeadlineScorecard({ period, summary }: DeadlineScorecardProps) {
+  const { targetPercent } = useProfile()
   const { done, onTime, tentativeHit, lateCount } = summary
   const counts = { hit: tentativeHit, fixedOnly: onTime - tentativeHit, late: lateCount }
-  const gap = FIXED_TARGET_PERCENT - summary.fixedPercent
+  const gap = targetPercent - summary.fixedPercent
 
   return (
     <section className="white box-border flex min-w-0 flex-[1.75_1_560px] flex-col gap-[18px] rounded-[34px] px-6 py-[22px]">
@@ -143,7 +145,7 @@ export default function DeadlineScorecard({ period, summary }: DeadlineScorecard
         <div className={`${CARD} bg-green-card`}>
           <span className={CHIP}>Fixed deadlines met</span>
           <span className={`${NUMBER} text-green-dark`}>{summary.fixedPercent}%</span>
-          <Gauge percent={summary.fixedPercent} target={FIXED_TARGET_PERCENT} />
+          <Gauge percent={summary.fixedPercent} target={targetPercent} />
           <span className={SUB}>
             {onTime} of {done} finished tasks.{' '}
             {gap > 0 ? `${gap} points short of the target.` : 'On or above the target.'}

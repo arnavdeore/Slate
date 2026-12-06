@@ -3,33 +3,39 @@ import type { FormEvent } from 'react'
 import { PASSWORD_MIN, useAuth } from '../lib/authContext'
 import { backupFileName, buildBackup, downloadFile, eodCsv, tasksCsv } from '../lib/backup'
 import { errorMessage } from '../lib/tasksApi'
-import { NAME_MAX, TITLE_MAX } from '../lib/profileApi'
+import { NAME_MAX, TARGET_MAX, TARGET_MIN, TITLE_MAX } from '../lib/profileApi'
 import { useProfile } from '../lib/profileContext'
 
 type ProfileFormProps = {
   /** What is saved now. The form starts from this, and the Save button wakes up only when something differs. */
   name: string
   title: string
+  targetPercent: number
   email: string
-  onSave: (name: string, title: string) => Promise<string | null>
+  onSave: (name: string, title: string, targetPercent: number) => Promise<string | null>
 }
 
-function ProfileForm({ name, title, email, onSave }: ProfileFormProps) {
+function ProfileForm({ name, title, targetPercent, email, onSave }: ProfileFormProps) {
   const [nameText, setNameText] = useState(name)
   const [titleText, setTitleText] = useState(title)
+  // Kept as text while typing, so the box can be emptied and retyped; turned into a number on save.
+  const [targetText, setTargetText] = useState(String(targetPercent))
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
-  const changed = nameText.trim() !== name || titleText.trim() !== title
+  const changed =
+    nameText.trim() !== name || titleText.trim() !== title || targetText.trim() !== String(targetPercent)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || !changed) return
     setBusy(true)
     setMessage(null)
-    const failure = await onSave(nameText, titleText)
+    const failure = await onSave(nameText, titleText, Number(targetText))
     setBusy(false)
-    setMessage(failure ? { kind: 'error', text: failure } : { kind: 'ok', text: 'Saved. Your name and job title now show across Slate.' })
+    setMessage(
+      failure ? { kind: 'error', text: failure } : { kind: 'ok', text: 'Saved. Your details now show across Slate.' },
+    )
   }
 
   return (
@@ -86,6 +92,24 @@ function ProfileForm({ name, title, email, onSave }: ProfileFormProps) {
           />
         </label>
       </div>
+
+      {/* The target every "on time" figure in Slate is measured against: the stat tile, the scorecard gauge, the
+          month-by-month target line and the report wording all read this one number. */}
+      <label className="lbl max-w-[260px]">
+        On-time target
+        <input
+          className="fld"
+          type="number"
+          min={TARGET_MIN}
+          max={TARGET_MAX}
+          step={1}
+          value={targetText}
+          onChange={(event) => setTargetText(event.target.value)}
+        />
+      </label>
+      <p className="m-0 -mt-2 max-w-[58ch] text-xs leading-[1.6] text-muted">
+        The share of tasks you aim to finish by their fixed date. Slate measures every on-time figure against it.
+      </p>
 
       {/* The read-only email and the Save button share one row, so the card ends on a straight line. */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -384,7 +408,7 @@ function DeleteAccountForm({ email, onDelete }: { email: string; onDelete: () =>
 /** The Settings page: each person's own name and job title (their `user_settings` row), their password, and deleting the account. */
 export default function Settings() {
   const { session, changePassword, deleteAccount } = useAuth()
-  const { name, title, ready, save } = useProfile()
+  const { name, title, targetPercent, ready, save } = useProfile()
 
   return (
     // Settings is a form page, not a dashboard: capped to a readable width and centred, so fields do not stretch
@@ -403,7 +427,7 @@ export default function Settings() {
         </div>
       ) : (
         // The form is only shown once the saved values are known, so it starts from them.
-        <ProfileForm name={name} title={title} email={session?.user.email ?? ''} onSave={save} />
+        <ProfileForm name={name} title={title} targetPercent={targetPercent} email={session?.user.email ?? ''} onSave={save} />
       )}
 
       <div className="grid items-stretch gap-4 md:grid-cols-2 md:gap-[26px]">

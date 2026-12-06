@@ -1,5 +1,6 @@
+import { useProfile } from '../lib/profileContext'
 import { useState } from 'react'
-import { FIXED_TARGET_PERCENT } from '../data/performance'
+
 import type { MonthStats } from '../data/performance'
 import { monthPercent } from '../lib/performanceStats'
 
@@ -25,6 +26,7 @@ type MonthByMonthProps = {
 
 /** "Month by month": a capsule per month with an On-time % / Tasks done toggle. Layout from design/Performance.dc.html. */
 export default function MonthByMonth({ months, year, first, last }: MonthByMonthProps) {
+  const { targetPercent } = useProfile()
   const [view, setView] = useState<View>('pct')
   // Starts on the last month of the period. The page re-creates this component when the period changes.
   const [selected, setSelected] = useState(last)
@@ -75,10 +77,10 @@ export default function MonthByMonth({ months, year, first, last }: MonthByMonth
           {view === 'pct' && (
             <div
               className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[#E2674B]"
-              style={{ bottom: FIXED_TARGET_PERCENT * PX_PER_PERCENT }}
+              style={{ bottom: targetPercent * PX_PER_PERCENT }}
             >
               <span className="absolute -top-[22px] right-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-red-dark">
-                {FIXED_TARGET_PERCENT}% target
+                {targetPercent}% target
               </span>
             </div>
           )}

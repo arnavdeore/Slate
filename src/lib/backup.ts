@@ -1,7 +1,7 @@
 import { categoryNames } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
 import type { EodUpdate, Task } from '../data/tasks'
-import { todayIso } from './dates'
+import { formatStamp, todayIso } from './dates'
 import { loadProfile } from './profileApi'
 import { repeatNames } from './repeat'
 import { loadTasksAndLog } from './tasksApi'
@@ -63,11 +63,15 @@ export function tasksCsv(tasks: Task[]): string {
       'Category',
       'Priority',
       'Status',
+      'Planned start',
       'Tentative date',
       'Fixed date',
       'Estimated hours',
       'Logged hours',
-      'Finished on',
+      'Marked completed on',
+      'Marked completed at',
+      'Actually started',
+      'Actually finished',
       'Repeats',
       'Notes',
     ],
@@ -76,11 +80,15 @@ export function tasksCsv(tasks: Task[]): string {
       categoryNames[task.category],
       task.priority,
       statusNames[task.status],
+      task.start,
       task.tentative,
       task.fixed,
       task.estimateHours,
       task.loggedHours,
       task.completedOn,
+      task.submittedAt ? formatStamp(task.submittedAt) : '',
+      task.startedOn,
+      task.finishedOn,
       repeatText(task),
       task.notes,
     ]),

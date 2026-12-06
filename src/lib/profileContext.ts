@@ -5,10 +5,15 @@ export type ProfileState = {
   name: string
   /** The job title. Empty when the person has not set one. */
   title: string
+  /**
+   * The share of tasks this person aims to finish by their FIXED date, as a percentage. Every "on time" judgement in
+   * the app is measured against it. Falls back to `TARGET_DEFAULT` until the real value has loaded.
+   */
+  targetPercent: number
   /** True once the name is known (from the saved copy on this device or from the database). */
   ready: boolean
-  /** Saves the name and job title. Resolves to null on success, or a message that is safe to show on screen. */
-  save: (name: string, title: string) => Promise<string | null>
+  /** Saves the name, job title and target. Resolves to null on success, or a message that is safe to show on screen. */
+  save: (name: string, title: string, targetPercent: number) => Promise<string | null>
 }
 
 export const ProfileContext = createContext<ProfileState | null>(null)

@@ -25,6 +25,8 @@ create table public.tasks (
   priority       text not null default 'medium' check (priority in ('low', 'medium', 'high')),
   status         text not null default 'pending' check (status in ('pending', 'progress', 'uat', 'completed')),
   -- Tentative = your own target (optional, can move). Fixed = the commitment (required).
+  -- Optional: the day you plan to BEGIN. A plan, not a promise - nothing is scored against it.
+  start_date     date,
   tentative_date date,
   fixed_date     date not null,
   estimate_hours numeric(5, 2) not null default 0 check (estimate_hours >= 0 and estimate_hours <= 999),
@@ -36,6 +38,8 @@ create table public.tasks (
 
   -- The tentative date is never after the fixed date.
   constraint tasks_tentative_before_fixed check (tentative_date is null or tentative_date <= fixed_date),
+  -- You cannot plan to begin a task after it is already due.
+  constraint tasks_start_before_fixed check (start_date is null or start_date <= fixed_date),
   -- completed_on is set exactly when the status is Done.
   constraint tasks_done_has_completed_on check ((status = 'completed') = (completed_on is not null))
 );

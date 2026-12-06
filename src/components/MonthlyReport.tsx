@@ -1,5 +1,5 @@
 import { categoryNames } from '../data/dashboard'
-import { FIXED_TARGET_PERCENT } from '../data/performance'
+
 import { statusNames } from '../data/tasks'
 import { formatIso } from '../lib/dates'
 import { useProfile } from '../lib/profileContext'
@@ -30,8 +30,8 @@ function EmptyStrip({ title, note }: { title: string; note: string }) {
 /** The Monthly summary: what was finished, how it went against the deadlines, hours, what is still open. */
 export default function MonthlyReport({ report }: MonthlyReportProps) {
   const { finished, onTimePercent } = report
-  const { name, title } = useProfile()
-  const hitTarget = onTimePercent !== null && onTimePercent >= FIXED_TARGET_PERCENT
+  const { name, title, targetPercent } = useProfile()
+  const hitTarget = onTimePercent !== null && onTimePercent >= targetPercent
 
   return (
     <div id="report-sheet" className="flex flex-col gap-5">
@@ -49,7 +49,7 @@ export default function MonthlyReport({ report }: MonthlyReportProps) {
           <StatTile
             label="On time, fixed dates"
             value={onTimePercent === null ? '–' : `${onTimePercent}%`}
-            sub={finished.length ? `${report.onTime} of ${finished.length}, goal ${FIXED_TARGET_PERCENT}%` : 'Nothing finished yet'}
+            sub={finished.length ? `${report.onTime} of ${finished.length}, goal ${targetPercent}%` : 'Nothing finished yet'}
             tone={onTimePercent === null ? 'ink' : hitTarget ? 'green' : 'red'}
           />
           <StatTile

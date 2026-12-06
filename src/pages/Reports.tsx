@@ -4,6 +4,7 @@ import MonthlyReport from '../components/MonthlyReport'
 import StaleBanner from '../components/StaleBanner'
 import { todayIso } from '../lib/dates'
 import { buildMonthReport, monthOptions } from '../lib/reportData'
+import { useProfile } from '../lib/profileContext'
 import { useTasksData } from '../lib/tasksDataContext'
 
 /**
@@ -13,13 +14,14 @@ import { useTasksData } from '../lib/tasksDataContext'
  */
 export default function Reports() {
   const { tasks, eodLog, load, loadError, refreshError, reload } = useTasksData()
+  const { targetPercent } = useProfile()
   // Today on this device (local time), so an evening in India still counts as today.
   const today = todayIso()
   const options = monthOptions(tasks, eodLog, today)
   const [chosen, setChosen] = useState(today.slice(0, 7))
   // If the chosen month is not in the list (it cannot happen today, but data can change), fall back to the newest one.
   const monthKey = options.some((option) => option.key === chosen) ? chosen : options[0].key
-  const report = buildMonthReport(tasks, eodLog, monthKey, today)
+  const report = buildMonthReport(tasks, eodLog, monthKey, today, targetPercent)
 
   return (
     // Full page width, like every other tab. The report uses the room by laying its sections out, not by stretching.

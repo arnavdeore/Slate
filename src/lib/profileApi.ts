@@ -5,20 +5,27 @@ import { supabase } from './supabase'
  * Row Level Security means a query can only ever see or change the signed-in user's own row.
  */
 
-export type Profile = { name: string; title: string }
+export type Profile = { name: string; title: string; targetPercent: number }
 
-/** The same limits as the database (display_name 1 to 60 characters, job_title up to 80). */
+/** The same limits as the database (display_name 1 to 60 characters, job_title up to 80, target 1 to 100). */
 export const NAME_MAX = 60
 export const TITLE_MAX = 80
+export const TARGET_MIN = 1
+export const TARGET_MAX = 100
+/** Used when a saved copy predates this setting, or a row somehow has none. Matches the database default. */
+export const TARGET_DEFAULT = 90
 
-type SettingsRow = { display_name: string; job_title: string }
+type SettingsRow = { display_name: string; job_title: string; fixed_target_percent: number | null }
 
 function profileFailure(error: { code?: string; message?: string; status?: number }): Error {
   if (error.code === '42501' || error.code === 'PGRST301' || error.status === 401) {
     return new Error('You were signed out. Sign in again and retry.')
   }
   if (error.code === '23514' || error.code === '22001') {
-    return new Error(`The name can be up to ${NAME_MAX} characters and the job title up to ${TITLE_MAX}.`)
+    return new Error(
+      `The name can be up to ${NAME_MAX} characters, the job title up to ${TITLE_MAX}, ` +
+        `and the target between ${TARGET_MIN} and ${TARGET_MAX}.`,
+    )
   }
   if (/fetch|network|timeout/i.test(error.message ?? '')) {
     return new Error('Could not reach the server. Check your internet connection and try again.')
@@ -30,20 +37,20 @@ function profileFailure(error: { code?: string; message?: string; status?: numbe
 export async function loadProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('user_settings')
-    .select('display_name, job_title')
+    .select('display_name, job_title, fixed_target_percent')
     .eq('user_id', userId)
     .maybeSingle()
   if (error) throw profileFailure(error)
   if (!data) return null
   const row = data as SettingsRow
-  return { name: row.display_name, title: row.job_title }
+  return { name: row.display_name, title: row.job_title, targetPercent: row.fixed_target_percent ?? TARGET_DEFAULT }
 }
 
-/** Saves the name and job title (already trimmed and checked by the caller). */
+/** Saves the name, job title and on-time target (already trimmed and checked by the caller). */
 export async function saveProfile(userId: string, profile: Profile): Promise<void> {
   const { data, error } = await supabase
     .from('user_settings')
-    .update({ display_name: profile.name, job_title: profile.title })
+    .update({ display_name: profile.name, job_title: profile.title, fixed_target_percent: profile.targetPercent })
     .eq('user_id', userId)
     .select('user_id')
   if (error) throw profileFailure(error)

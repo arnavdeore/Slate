@@ -1,6 +1,5 @@
 import { categoryNames } from '../data/dashboard'
 import type { CategoryKey } from '../data/dashboard'
-import { FIXED_TARGET_PERCENT } from '../data/performance'
 import type { EodUpdate, Task } from '../data/tasks'
 import { daysBetween } from './dates'
 
@@ -113,7 +112,13 @@ export type MonthReport = {
 }
 
 /** Builds the Monthly summary for the month with this key ("2026-10"). `today` is an ISO date from the device. */
-export function buildMonthReport(tasks: Task[], eodLog: EodUpdate[], key: string, today: string): MonthReport {
+export function buildMonthReport(
+  tasks: Task[],
+  eodLog: EodUpdate[],
+  key: string,
+  today: string,
+  targetPercent: number,
+): MonthReport {
   const label = monthLabel(key)
 
   const finishedTasks = tasks
@@ -167,7 +172,7 @@ export function buildMonthReport(tasks: Task[], eodLog: EodUpdate[], key: string
     summary.push(`No tasks were marked Completed in ${label}.`)
   } else {
     summary.push(
-      `In ${label} you finished ${plural(finished.length, 'task', 'tasks')}. ${onTime} of them met the fixed date (${onTimePercent}%, against your ${FIXED_TARGET_PERCENT}% goal).`,
+      `In ${label} you finished ${plural(finished.length, 'task', 'tasks')}. ${onTime} of them met the fixed date (${onTimePercent}%, against your ${targetPercent}% goal).`,
     )
     if (late > 0) {
       summary.push(`${plural(late, 'task was', 'tasks were')} finished after the fixed date, ${plural(lateDays, 'day', 'days')} late in total.`)

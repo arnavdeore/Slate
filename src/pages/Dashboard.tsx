@@ -34,12 +34,12 @@ const LOADING_TILES: StatTileData[] = [
 export default function Dashboard() {
   const [now] = useState(() => new Date())
   const { tasks, eodLog, load, loadError, refreshError, reload } = useTasksData()
-  const { name } = useProfile()
+  const { name, targetPercent } = useProfile()
   // Today on this device (local time), so an evening in India still counts as today.
   const today = todayIso(now)
   const ready = load === 'ready'
 
-  const tiles = ready ? statTiles(tasks, today) : LOADING_TILES
+  const tiles = ready ? statTiles(tasks, today, targetPercent) : LOADING_TILES
   const week = weekCounts(
     tasks,
     weekDates(now).map((day) => todayIso(day)),

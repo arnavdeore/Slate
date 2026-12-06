@@ -1,5 +1,4 @@
 import type { CalendarDeadline, DeadlineRow, LatestUpdate, StatTileData } from '../data/dashboard'
-import { FIXED_TARGET_PERCENT } from '../data/performance'
 import type { EodUpdate, Task } from '../data/tasks'
 import { daysBetween, formatIso, weekdayOfIso } from './dates'
 import { dueInWeekCount, openTasks, overdueCount } from './taskStats'
@@ -18,7 +17,7 @@ function hours(value: number): number {
 }
 
 /** The four tiles at the top. "This month" means the calendar month that `today` is in. */
-export function statTiles(tasks: Task[], today: string): StatTileData[] {
+export function statTiles(tasks: Task[], today: string, targetPercent: number): StatTileData[] {
   const [year, month] = today.split('-').map(Number)
   const thisKey = today.slice(0, 7)
   const previous = new Date(year, month - 2, 1)
@@ -55,7 +54,7 @@ export function statTiles(tasks: Task[], today: string): StatTileData[] {
     {
       label: 'On time, fixed dates',
       value: doneNow.length ? `${Math.round((onTime / doneNow.length) * 100)}%` : '–',
-      sub: `Target ${FIXED_TARGET_PERCENT}%`,
+      sub: `Target ${targetPercent}%`,
       tone: 'green',
       to: '/performance',
     },
@@ -70,15 +69,19 @@ export function statTiles(tasks: Task[], today: string): StatTileData[] {
 }
 
 /**
- * "Today's tasks": up to three open tasks to work on now. A task qualifies when it is in progress, or when its tentative or
- * fixed date is today or already passed (waiting tasks are left out unless they are in progress). Most urgent first.
+ * "Today's tasks": up to three open tasks to work on now. A task qualifies when it is in progress, or when any of its
+ * three dates has arrived: the START date (you planned to begin by now), the tentative target, or the fixed deadline.
+ * Tasks in UAT are left out unless they are in progress. Most urgent first.
  */
 export function todayFocus(tasks: Task[], today: string): Task[] {
   return openTasks(tasks)
     .filter(
       (task) =>
         task.status === 'progress' ||
-        (task.status !== 'uat' && ((task.tentative !== '' && task.tentative <= today) || task.fixed <= today)),
+        (task.status !== 'uat' &&
+          ((task.start !== '' && task.start <= today) ||
+            (task.tentative !== '' && task.tentative <= today) ||
+            task.fixed <= today)),
     )
     .sort((a, b) => a.fixed.localeCompare(b.fixed) || a.title.localeCompare(b.title))
     .slice(0, 3)

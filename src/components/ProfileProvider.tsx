@@ -2,7 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ProfileContext } from '../lib/profileContext'
 import type { ProfileState } from '../lib/profileContext'
-import { NAME_MAX, TITLE_MAX, loadProfile, nameFromEmail, saveProfile } from '../lib/profileApi'
+import {
+  NAME_MAX,
+  TARGET_DEFAULT,
+  TARGET_MAX,
+  TARGET_MIN,
+  TITLE_MAX,
+  loadProfile,
+  nameFromEmail,
+  saveProfile,
+} from '../lib/profileApi'
 import type { Profile } from '../lib/profileApi'
 import { readProfileCache, writeProfileCache } from '../lib/taskCache'
 import { errorMessage } from '../lib/tasksApi'
@@ -46,11 +55,14 @@ export default function ProfileProvider({ userId, email, children }: ProfileProv
   }, [userId])
 
   const save = useCallback(
-    async (name: string, title: string): Promise<string | null> => {
-      const next: Profile = { name: name.trim(), title: title.trim() }
+    async (name: string, title: string, targetPercent: number): Promise<string | null> => {
+      const next: Profile = { name: name.trim(), title: title.trim(), targetPercent: Math.round(targetPercent) }
       if (!next.name) return 'Enter your name.'
       if (next.name.length > NAME_MAX) return `Your name can be up to ${NAME_MAX} characters.`
       if (next.title.length > TITLE_MAX) return `Your job title can be up to ${TITLE_MAX} characters.`
+      if (!Number.isFinite(next.targetPercent) || next.targetPercent < TARGET_MIN || next.targetPercent > TARGET_MAX) {
+        return `Your on-time target must be a whole number between ${TARGET_MIN} and ${TARGET_MAX}.`
+      }
       try {
         await saveProfile(userId, next)
         setProfile(next)
@@ -66,9 +78,14 @@ export default function ProfileProvider({ userId, email, children }: ProfileProv
 
   const name = profile?.name.trim() || (settled ? nameFromEmail(email) : '')
   const title = profile?.title.trim() ?? ''
+  // Falls back to the default until the real value arrives, so no figure is ever measured against nothing.
+  const targetPercent = profile?.targetPercent ?? TARGET_DEFAULT
   const ready = settled
 
-  const value = useMemo<ProfileState>(() => ({ name, title, ready, save }), [name, title, ready, save])
+  const value = useMemo<ProfileState>(
+    () => ({ name, title, targetPercent, ready, save }),
+    [name, title, targetPercent, ready, save],
+  )
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>
 }

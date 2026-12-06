@@ -35,6 +35,18 @@ export function formatIso(iso: string): string {
   return `${day} ${MONTHS[month - 1]}`
 }
 
+/**
+ * A database timestamp as "6 Dec 2026, 18:42", in this device's own time zone, or '' when there is none.
+ * Used for the moment a task was marked Completed, which is the one place Slate records a TIME as well as a date.
+ */
+export function formatStamp(iso: string): string {
+  if (!iso) return ''
+  const when = new Date(iso)
+  if (Number.isNaN(when.getTime())) return ''
+  const clock = `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`
+  return `${when.getDate()} ${MONTHS[when.getMonth()]} ${when.getFullYear()}, ${clock}`
+}
+
 /** "Mon", "Tue" … for an ISO date (YYYY-MM-DD). */
 export function weekdayOfIso(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)

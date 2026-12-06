@@ -1,4 +1,5 @@
 import type { EodUpdate, Task } from '../data/tasks'
+import { TARGET_DEFAULT } from './profileApi'
 import type { Profile } from './profileApi'
 
 /*
@@ -69,9 +70,11 @@ export function readProfileCache(userId: string): Profile | null {
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) return null
-    const { name, title } = parsed as { name?: unknown; title?: unknown }
+    const { name, title, targetPercent } = parsed as { name?: unknown; title?: unknown; targetPercent?: unknown }
     if (typeof name !== 'string' || typeof title !== 'string' || !name.trim()) return null
-    return { name, title }
+    // Copies saved before the target became a setting have no number; fall back rather than throw the copy away.
+    const target = typeof targetPercent === 'number' && Number.isFinite(targetPercent) ? targetPercent : TARGET_DEFAULT
+    return { name, title, targetPercent: target }
   } catch {
     return null
   }

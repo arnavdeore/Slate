@@ -35,14 +35,24 @@ export type Task = {
   title: string
   category: CategoryKey
   priority: Priority
-  /** ISO dates, YYYY-MM-DD. Tentative can be empty (it is optional); fixed is required. */
+  /**
+   * ISO dates, YYYY-MM-DD, in the order they happen. `start` is the day you plan to BEGIN and `tentative` is your own
+   * target for finishing; both are optional and empty when not set. `fixed` is the committed date and is required -
+   * it is the only one the on-time score is measured against.
+   */
+  start: string
   tentative: string
   fixed: string
   status: TaskStatus
   estimateHours: number
   loggedHours: number
-  /** ISO date the task was finished, or '' while it is open. */
+  /** ISO date the task was MARKED Completed, or '' while it is open. The only date the on-time score uses. */
   completedOn: string
+  /** What actually happened, typed by the user. Optional, '' when not set, and nothing is scored against them. */
+  startedOn: string
+  finishedOn: string
+  /** When the task was marked Completed, to the minute. Set by the database, never by the form. '' while open. */
+  submittedAt: string
   notes: string
   /** How the task repeats, or '' when it does not. Only one copy is ever open; finishing it creates the next. */
   repeat: RepeatRule | ''
@@ -51,7 +61,7 @@ export type Task = {
 }
 
 /** What the Add task form hands over; the page adds the id, the logged hours and the completed date. */
-export type NewTask = Omit<Task, 'id' | 'loggedHours' | 'completedOn'>
+export type NewTask = Omit<Task, 'id' | 'loggedHours' | 'completedOn' | 'submittedAt'>
 
 /** The fields the Edit task pop-up can change (everything the Add task form has, including the status). */
 export type TaskEdits = NewTask

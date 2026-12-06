@@ -1,3 +1,4 @@
+import { useProfile } from '../lib/profileContext'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CategoryTable from '../components/CategoryTable'
@@ -9,7 +10,7 @@ import StaleBanner from '../components/StaleBanner'
 import WeeklyCompletion from '../components/WeeklyCompletion'
 import WhatThisMeans from '../components/WhatThisMeans'
 import type { CategoryKey } from '../data/dashboard'
-import { FIXED_TARGET_PERCENT, periodPhrase, periods } from '../data/performance'
+import { periodPhrase, periods } from '../data/performance'
 import type { Period } from '../data/performance'
 import { todayIso } from '../lib/dates'
 import {
@@ -29,6 +30,7 @@ import { useTasksData } from '../lib/tasksDataContext'
  * (see lib/performanceData.ts), loaded once for the whole app by TasksDataProvider.
  */
 export default function Performance() {
+  const { targetPercent } = useProfile()
   // The period chosen here drives every section on the page.
   const [period, setPeriod] = useState<Period>('m1')
   // The category picked in the By category table; it also filters the Finished late list.
@@ -41,7 +43,7 @@ export default function Performance() {
   // The last month is always the current one, so "this month" is the last entry.
   const [first, last] = periodRange(period, months.length - 1)
   const summary = summarise(months, first, last)
-  const insights = buildInsights(months, first, last, summary, periodPhrase[period], FIXED_TARGET_PERCENT)
+  const insights = buildInsights(months, first, last, summary, periodPhrase[period], targetPercent)
   const { weeks, starts } = buildWeeklyStats(tasks, today)
   const periodStart = periodStartIso(period, today)
   // The month charts only cover this year, so the late list does too (in January, 'Last 3 months' is just January).

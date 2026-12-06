@@ -70,5 +70,5 @@ export type LateTask = {
   tag: string
 }
 
-/** Fixed-deadline target, in percent. A setting in the database comes later (user_settings.fixed_target_percent). */
-export const FIXED_TARGET_PERCENT = 90
+// The on-time target used to be a fixed 90 here. It is now per user, read from `user_settings.fixed_target_percent`
+// through `useProfile().targetPercent`; pure functions take it as an argument instead of importing it.
