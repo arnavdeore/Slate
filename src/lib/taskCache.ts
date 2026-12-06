@@ -1,3 +1,4 @@
+import { statusNames } from '../data/tasks'
 import type { EodUpdate, Task } from '../data/tasks'
 import { TARGET_DEFAULT } from './profileApi'
 import type { Profile } from './profileApi'
@@ -12,10 +13,18 @@ import type { Profile } from './profileApi'
  */
 
 const PREFIX = 'slate:data:'
-// Bumped to 2 on 2026-11-30: version 1 copies hold the OLD status codes (todo/waiting/done) and must be discarded.
-const VERSION = 2
+// Bumped to 2 on 2026-11-30 (old status codes) and to 3 on 2026-12-06: the new app ran against a database that still held
+// the old codes and SAVED them under version 2, so those copies passed the checks and crashed the app on every load,
+// even after the database was fixed. Version 3 throws them away; `looksLikeTask` now also refuses an unknown status,
+// so a copy like that can never be trusted again.
+const VERSION = 3
 
 export type CachedData = { tasks: Task[]; log: EodUpdate[] }
+
+/** True only for a status the app knows how to draw. Anything else would crash the page that paints the saved copy. */
+function isKnownStatus(value: unknown): boolean {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(statusNames, value)
+}
 
 function looksLikeTask(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false
@@ -24,7 +33,7 @@ function looksLikeTask(value: unknown): boolean {
     typeof task.id === 'string' &&
     typeof task.title === 'string' &&
     typeof task.fixed === 'string' &&
-    typeof task.status === 'string' &&
+    isKnownStatus(task.status) &&
     typeof task.estimateHours === 'number' &&
     typeof task.loggedHours === 'number'
   )
@@ -33,7 +42,12 @@ function looksLikeTask(value: unknown): boolean {
 function looksLikeUpdate(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false
   const entry = value as Record<string, unknown>
-  return typeof entry.id === 'string' && typeof entry.date === 'string' && typeof entry.hours === 'number'
+  return (
+    typeof entry.id === 'string' &&
+    typeof entry.date === 'string' &&
+    typeof entry.hours === 'number' &&
+    isKnownStatus(entry.statusAfter)
+  )
 }
 
 /** The saved copy for this user, or null when there is none (or it cannot be trusted). */

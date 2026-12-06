@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
+import { clearCache } from '../lib/taskCache'
 
 type Props = { children: ReactNode }
 type State = { error: Error | null }
@@ -42,7 +43,12 @@ export default class ErrorBoundary extends Component<Props, State> {
             {error.message || String(error)}
           </pre>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="pillbtn dark h-12 px-7 text-sm" onClick={() => window.location.reload()}>
+            <button type="button" className="pillbtn dark h-12 px-7 text-sm" onClick={() => {
+                // A bad saved copy can crash the app on every load, so a plain reload would crash again. Drop it first:
+                // the real data is re-fetched from the server, so nothing is lost.
+                clearCache()
+                window.location.reload()
+              }}>
               Reload
             </button>
             <button
@@ -50,6 +56,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               className="pillbtn light h-12 px-7 text-sm"
               onClick={() => {
                 // Back to a known-good address, then a full reload so the router restarts clean.
+                clearCache()
                 window.location.hash = '#/'
                 window.location.reload()
               }}

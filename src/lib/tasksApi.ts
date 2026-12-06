@@ -1,4 +1,6 @@
+import { categoryNames } from '../data/dashboard'
 import type { CategoryKey, Mood } from '../data/dashboard'
+import { statusNames } from '../data/tasks'
 import type { EodUpdate, NewEodUpdate, NewTask, Priority, RepeatRule, Task, TaskEdits, TaskStatus } from '../data/tasks'
 import { daysBetween } from './dates'
 import { addDays, nextDueAfter } from './repeat'
@@ -61,6 +63,53 @@ function failure(error: { code?: string; message?: string; status?: number }): E
   return new Error('Could not save that. Try again in a moment.')
 }
 
+/**
+ * Refuses data the app cannot draw, with a message that says WHAT is wrong and WHICH database it came from.
+ *
+ * Without this, one unrecognised value (for example the old status word "todo" left in a database that was never
+ * migrated) made a lookup return `undefined`, a property read threw, and the whole page went blank or showed a message
+ * about 'colour' that pointed at nothing. Every dropdown-like column is checked here, once, where rows enter the app.
+ */
+const PRIORITIES = ['low', 'medium', 'high']
+const MOODS = ['On track', 'At risk', 'Blocked']
+
+function databaseName(): string {
+  try {
+    return new URL(import.meta.env.VITE_SUPABASE_URL).host.split('.')[0] || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+
+function unexpectedValue(what: string, value: unknown, where: string): Error {
+  const old = value === 'todo' || value === 'waiting' || value === 'done'
+  return new Error(
+    `The database this app is connected to (project "${databaseName()}") holds ${what} "${String(value)}" ${where}, which this ` +
+      `version of Slate does not recognise.` +
+      (old
+        ? ' That is an OLD status word: the status rename (supabase/rename-status-values.sql) has not been applied to THIS ' +
+          'project. Check the project name at the top of your Supabase dashboard matches, then run the SQL there.'
+        : ' Check that the latest SQL files have been run on this project.'),
+  )
+}
+
+function checkTaskRow(row: TaskRow): void {
+  const where = `on the task "${row.title}"`
+  if (!Object.prototype.hasOwnProperty.call(statusNames, row.status)) throw unexpectedValue('the status', row.status, where)
+  if (!Object.prototype.hasOwnProperty.call(categoryNames, row.category)) {
+    throw unexpectedValue('the category', row.category, where)
+  }
+  if (!PRIORITIES.includes(row.priority)) throw unexpectedValue('the priority', row.priority, where)
+}
+
+function checkEodRow(row: EodRow): void {
+  const where = 'on an end-of-day update'
+  if (!Object.prototype.hasOwnProperty.call(statusNames, row.status_after)) {
+    throw unexpectedValue('the status', row.status_after, where)
+  }
+  if (!MOODS.includes(row.mood)) throw unexpectedValue('the mood', row.mood, where)
+}
+
 function toTask(row: TaskRow, loggedHours: number): Task {
   return {
     id: row.id,
@@ -117,6 +166,10 @@ export async function loadTasksAndLog(): Promise<{ tasks: Task[]; log: EodUpdate
 
   const taskRows = (taskResult.data ?? []) as TaskRow[]
   const eodRows = (eodResult.data ?? []) as EodRow[]
+
+  // Check every row BEFORE any of it reaches a screen, so a bad value becomes a readable message rather than a crash.
+  taskRows.forEach(checkTaskRow)
+  eodRows.forEach(checkEodRow)
 
   const hoursByTask = new Map<string, number>()
   for (const row of eodRows) hoursByTask.set(row.task_id, (hoursByTask.get(row.task_id) ?? 0) + Number(row.hours))
