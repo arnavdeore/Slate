@@ -33,7 +33,15 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.status = 'completed' and (old.status is distinct from 'completed') then
+  -- INSERT is handled on its own because there is NO `old` row then, and reading `old.status` during an insert
+  -- can fail with "record old is not assigned yet", which would stop any task being added.
+  if tg_op = 'INSERT' then
+    if new.status = 'completed' then
+      new.submitted_at = coalesce(new.submitted_at, now());
+    else
+      new.submitted_at = null;
+    end if;
+  elsif new.status = 'completed' and old.status is distinct from 'completed' then
     -- Just became Completed: record the moment, unless something already set one.
     new.submitted_at = coalesce(new.submitted_at, now());
   elsif new.status <> 'completed' then
