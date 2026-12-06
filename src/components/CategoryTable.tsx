@@ -49,7 +49,7 @@ export default function CategoryTable({ rows, selected, onSelect }: CategoryTabl
             style={{ gridTemplateColumns: COLUMNS }}
           >
             <span>Category</span>
-            <span>Done</span>
+            <span>Completed</span>
             <span>On time</span>
             <span>Planned vs actual hours</span>
           </div>

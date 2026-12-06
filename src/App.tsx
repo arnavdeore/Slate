@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Performance from './pages/Performance'
 import Register from './pages/Register'
+import ResetPassword from './pages/ResetPassword'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 import Tasks from './pages/Tasks'
@@ -29,6 +30,8 @@ export default function App() {
           {/* The sign-in screen has no top nav and is the only page open to signed-out visitors. */}
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          {/* Where a password-reset email lands. Public: the person is signed out when they arrive. */}
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<RequireAuth />}>
             <Route element={<ShellLayout />}>
               <Route path="/" element={<Dashboard />} />

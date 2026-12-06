@@ -28,7 +28,7 @@ function plural(count: number, one: string, many: string): string {
 
 /** One line under the fixed date: how it ended, or how close it is. */
 function fixedNote(task: Task, today: string): string {
-  if (task.status === 'done') {
+  if (task.status === 'completed') {
     const late = daysBetween(task.fixed, task.completedOn)
     return late > 0
       ? `Finished ${formatIso(task.completedOn)}, ${plural(late, 'day', 'days')} late`
@@ -55,7 +55,7 @@ type ViewTaskModalProps = {
 export default function ViewTaskModal({ task, updates, today, onClose, onEdit, onLog }: ViewTaskModalProps) {
   const category = CATEGORY_TEXT[task.category]
   const priority = PRIORITY_STYLE[task.priority]
-  const finished = task.status === 'done'
+  const finished = task.status === 'completed'
   const percent = task.estimateHours ? Math.min(100, Math.round((task.loggedHours / task.estimateHours) * 100)) : 0
   const over = task.estimateHours > 0 && task.loggedHours > task.estimateHours
 

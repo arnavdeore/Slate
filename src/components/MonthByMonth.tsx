@@ -7,7 +7,7 @@ type View = 'pct' | 'done'
 
 const VIEWS: { key: View; label: string }[] = [
   { key: 'pct', label: 'On-time %' },
-  { key: 'done', label: 'Tasks done' },
+  { key: 'done', label: 'Tasks completed' },
 ]
 
 // Pixel scale of the 190px chart: 100% is 140px tall, so the 90% target line sits at 126px.

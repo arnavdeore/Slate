@@ -3,7 +3,7 @@ import { daysBetween } from './dates'
 
 /** Tasks that are not done yet. */
 export function openTasks(tasks: Task[]): Task[] {
-  return tasks.filter((task) => task.status !== 'done')
+  return tasks.filter((task) => task.status !== 'completed')
 }
 
 /** Open tasks whose fixed date is before `today` (ISO dates compare correctly as text). */

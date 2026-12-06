@@ -32,7 +32,7 @@ function comparable(task: Task): boolean {
 
 /** Tasks marked Done in the month with this key ("2026-10"). */
 function finishedIn(tasks: Task[], monthKey: string): Task[] {
-  return tasks.filter((task) => task.status === 'done' && task.completedOn.startsWith(monthKey))
+  return tasks.filter((task) => task.status === 'completed' && task.completedOn.startsWith(monthKey))
 }
 
 function monthStats(finished: Task[], name: string): MonthStats {
@@ -61,7 +61,7 @@ export function buildMonthlyStats(tasks: Task[], today: string): { year: number;
   const currentMonth = Number(today.slice(5, 7)) - 1
   let first = currentMonth
   for (const task of tasks) {
-    if (task.status === 'done' && task.completedOn.startsWith(`${year}-`)) {
+    if (task.status === 'completed' && task.completedOn.startsWith(`${year}-`)) {
       first = Math.min(first, Number(task.completedOn.slice(5, 7)) - 1)
     }
   }
@@ -90,7 +90,7 @@ export function buildWeeklyStats(tasks: Task[], today: string): { weeks: WeekSta
   const weeks = starts.map((start) => {
     const end = addDays(start, 6)
     const due = tasks.filter((task) => task.fixed >= start && task.fixed <= end)
-    return { label: formatIso(start), planned: due.length, done: due.filter((task) => task.status === 'done').length }
+    return { label: formatIso(start), planned: due.length, done: due.filter((task) => task.status === 'completed').length }
   })
   return { weeks, starts }
 }
@@ -129,7 +129,7 @@ export function buildCategoryPerformance(tasks: Task[], today: string): Category
 /** Tasks that were finished after their fixed date, on or after the period start, newest first. A history, not a to-do list. */
 export function buildLateTasks(tasks: Task[], periodStart: string): LateTask[] {
   return tasks
-    .filter((task) => task.status === 'done' && task.completedOn > task.fixed && task.completedOn >= periodStart)
+    .filter((task) => task.status === 'completed' && task.completedOn > task.fixed && task.completedOn >= periodStart)
     .sort((a, b) => b.completedOn.localeCompare(a.completedOn) || a.title.localeCompare(b.title))
     .map((task) => ({
       id: task.id,

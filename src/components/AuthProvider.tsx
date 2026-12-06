@@ -100,7 +100,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         return null
       },
       async signUp(email, password, name) {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -110,7 +110,35 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
             emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
           },
         })
-        if (error) return signUpMessage(error)
+        if (error) return { error: signUpMessage(error) }
+        // How Supabase reports "that address is already taken" without saying so: it answers as if it had worked,
+        // but the user it hands back has NO identities. A genuinely new sign-up always comes back with one.
+        // An address that exists but was never confirmed is NOT this case - Supabase resends the link and returns
+        // a normal user, which is what we want.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          return 'already-registered'
+        }
+        return 'sent'
+      },
+      async sendPasswordReset(email) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          // Supabase sends the person back here with the tokens in the address fragment; see src/lib/recovery.ts.
+          // This address must be in Supabase's Redirect URLs list or the link will not come back to the app.
+          redirectTo: window.location.origin + import.meta.env.BASE_URL,
+        })
+        // A missing address is NOT reported: saying "no such account" would let anyone test who has signed up.
+        if (error) {
+          if (error.status === 429 || error.code === 'over_email_send_rate_limit') {
+            return 'Too many requests. Wait a few minutes and try again.'
+          }
+          if (error.name === 'AuthRetryableFetchError') return 'Could not reach the server. Check your connection.'
+          return 'Could not send the email. Try again in a moment.'
+        }
+        return null
+      },
+      async setNewPassword(newPassword) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword })
+        if (error) return passwordMessage(error)
         return null
       },
       async changePassword(currentPassword, newPassword) {

@@ -86,8 +86,8 @@ function repeatColumns(task: { repeat: RepeatRule | ''; repeatDays: number[] }) 
 /** Open tasks by fixed date (most urgent first); finished tasks after them, newest first. Same order as a reload gives. */
 export function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
-    const aDone = a.status === 'done'
-    const bDone = b.status === 'done'
+    const aDone = a.status === 'completed'
+    const bDone = b.status === 'completed'
     if (aDone !== bDone) return aDone ? 1 : -1
     if (aDone) return b.completedOn.localeCompare(a.completedOn)
     return a.fixed.localeCompare(b.fixed) || a.title.localeCompare(b.title)
@@ -141,7 +141,7 @@ export async function insertTask(newTask: NewTask, today: string): Promise<Task>
       tentative_date: newTask.tentative || null,
       fixed_date: newTask.fixed,
       estimate_hours: newTask.estimateHours,
-      completed_on: newTask.status === 'done' ? today : null,
+      completed_on: newTask.status === 'completed' ? today : null,
       notes: newTask.notes,
       ...repeatColumns(newTask),
     })
@@ -193,7 +193,7 @@ export async function repeatTask(task: Task, finishedOn: string): Promise<Task |
     priority: task.priority,
     tentative: task.tentative ? addDays(fixed, -gap) : '',
     fixed,
-    status: 'todo',
+    status: 'pending',
     estimateHours: task.estimateHours,
     notes: task.notes,
     repeat: task.repeat,
@@ -213,7 +213,7 @@ export async function deleteTask(id: string): Promise<void> {
 export async function setTaskStatus(id: string, status: TaskStatus, today: string): Promise<void> {
   const { data, error } = await supabase
     .from('tasks')
-    .update({ status, completed_on: status === 'done' ? today : null })
+    .update({ status, completed_on: status === 'completed' ? today : null })
     .eq('id', id)
     .select('id')
   if (error) throw failure(error)
@@ -241,9 +241,11 @@ export async function saveEodUpdate(update: NewEodUpdate, today: string): Promis
   const { error: taskError } = await supabase
     .from('tasks')
     .update({
+      // `notes` is the user's own description of the task and is NEVER touched here. It used to be overwritten with
+      // the EOD comment, which silently destroyed whatever they had typed. The card shows the latest comment by
+      // reading the eod_updates rows instead (see `latestUpdates` in Tasks.tsx).
       status: update.statusAfter,
-      completed_on: update.statusAfter === 'done' ? today : null,
-      notes: `EOD: ${update.comment}`,
+      completed_on: update.statusAfter === 'completed' ? today : null,
     })
     .eq('id', update.taskId)
   return taskError ? 'logged-only' : 'saved'

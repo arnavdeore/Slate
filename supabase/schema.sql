@@ -23,7 +23,7 @@ create table public.tasks (
   title          text not null check (char_length(btrim(title)) between 1 and 120),
   category       text not null check (category in ('dev', 'clean', 'mgmt', 'bi')),
   priority       text not null default 'medium' check (priority in ('low', 'medium', 'high')),
-  status         text not null default 'todo' check (status in ('todo', 'progress', 'waiting', 'done')),
+  status         text not null default 'pending' check (status in ('pending', 'progress', 'uat', 'completed')),
   -- Tentative = your own target (optional, can move). Fixed = the commitment (required).
   tentative_date date,
   fixed_date     date not null,
@@ -37,7 +37,7 @@ create table public.tasks (
   -- The tentative date is never after the fixed date.
   constraint tasks_tentative_before_fixed check (tentative_date is null or tentative_date <= fixed_date),
   -- completed_on is set exactly when the status is Done.
-  constraint tasks_done_has_completed_on check ((status = 'done') = (completed_on is not null))
+  constraint tasks_done_has_completed_on check ((status = 'completed') = (completed_on is not null))
 );
 
 create table public.eod_updates (
@@ -48,7 +48,7 @@ create table public.eod_updates (
   entry_date  date not null,
   hours       numeric(4, 2) not null default 0 check (hours >= 0 and hours <= 24),
   mood        text not null check (mood in ('On track', 'At risk', 'Blocked')),
-  status_after text not null check (status_after in ('todo', 'progress', 'waiting', 'done')),
+  status_after text not null check (status_after in ('pending', 'progress', 'uat', 'completed')),
   comment     text not null default '',
   next_step   text not null default '',
   created_at  timestamptz not null default now()

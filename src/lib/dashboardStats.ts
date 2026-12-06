@@ -25,7 +25,7 @@ export function statTiles(tasks: Task[], today: string): StatTileData[] {
   const previousKey = `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}`
   const previousName = previous.toLocaleString('en-GB', { month: 'long' })
 
-  const doneIn = (key: string) => tasks.filter((task) => task.status === 'done' && task.completedOn.startsWith(key))
+  const doneIn = (key: string) => tasks.filter((task) => task.status === 'completed' && task.completedOn.startsWith(key))
   const doneNow = doneIn(thisKey)
   const donePrevious = doneIn(previousKey)
   const onTime = doneNow.filter((task) => task.completedOn <= task.fixed).length
@@ -78,7 +78,7 @@ export function todayFocus(tasks: Task[], today: string): Task[] {
     .filter(
       (task) =>
         task.status === 'progress' ||
-        (task.status !== 'waiting' && ((task.tentative !== '' && task.tentative <= today) || task.fixed <= today)),
+        (task.status !== 'uat' && ((task.tentative !== '' && task.tentative <= today) || task.fixed <= today)),
     )
     .sort((a, b) => a.fixed.localeCompare(b.fixed) || a.title.localeCompare(b.title))
     .slice(0, 3)
@@ -97,7 +97,7 @@ export function deadlineRows(tasks: Task[], today: string): DeadlineRow[] {
         category: task.category,
         tentative: task.tentative ? formatIso(task.tentative) : '',
         fixed: formatIso(task.fixed),
-        status: overdue ? 'overdue' : task.status === 'done' ? 'todo' : task.status,
+        status: overdue ? 'overdue' : task.status === 'completed' ? 'pending' : task.status,
         overdue,
         dueSoon: left >= 0 && left <= 6,
       }
@@ -107,7 +107,7 @@ export function deadlineRows(tasks: Task[], today: string): DeadlineRow[] {
 /** For each ISO date (Monday first): tasks due that day (by fixed date) and how many of them are done. */
 export function weekCounts(tasks: Task[], weekIso: string[]): { planned: number[]; done: number[] } {
   const planned = weekIso.map((iso) => tasks.filter((task) => task.fixed === iso).length)
-  const done = weekIso.map((iso) => tasks.filter((task) => task.fixed === iso && task.status === 'done').length)
+  const done = weekIso.map((iso) => tasks.filter((task) => task.fixed === iso && task.status === 'completed').length)
   return { planned, done }
 }
 

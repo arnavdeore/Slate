@@ -22,7 +22,7 @@ export const categoryNames: Record<CategoryKey, string> = {
 
 // ---- Deadline watch ----
 
-export type DeadlineStatus = 'todo' | 'progress' | 'waiting' | 'overdue'
+export type DeadlineStatus = 'pending' | 'progress' | 'uat' | 'overdue'
 
 export type DeadlineRow = {
   id: string

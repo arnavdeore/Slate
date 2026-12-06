@@ -45,7 +45,7 @@ export default function MonthlyReport({ report }: MonthlyReportProps) {
         </div>
         {/* Four equal tiles, so they line up instead of each taking a different share of the row. */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Finished" value={String(finished.length)} sub={`tasks marked Done in ${report.label}`} tone="blue" />
+          <StatTile label="Finished" value={String(finished.length)} sub={`tasks marked Completed in ${report.label}`} tone="blue" />
           <StatTile
             label="On time, fixed dates"
             value={onTimePercent === null ? '–' : `${onTimePercent}%`}
@@ -79,7 +79,7 @@ export default function MonthlyReport({ report }: MonthlyReportProps) {
           than stacked down a long page. items-start keeps a short one short instead of stretching it. */}
       <div className="grid items-start gap-5 xl:grid-cols-2">
       {finished.length === 0 ? (
-        <EmptyStrip title={`Finished in ${report.label}`} note="No task was marked Done in this month." />
+        <EmptyStrip title={`Finished in ${report.label}`} note="No task was marked Completed in this month." />
       ) : (
         <section className="white box-border flex flex-col gap-3 rounded-[34px] px-[30px] py-[26px]">
           <h2 className="m-0 text-[21px] font-bold">Finished in {report.label}</h2>

@@ -42,7 +42,7 @@ type EodModalProps = {
 
 /** The "EOD update" pop-up. Layout from design/Tasks.dc.html. */
 export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodModalProps) {
-  const openTasks = tasks.filter((task) => task.status !== 'done')
+  const openTasks = tasks.filter((task) => task.status !== 'completed')
   const first = tasks.find((task) => task.id === initialTaskId)
   const [form, setForm] = useState<Form>({
     taskId: first ? first.id : '',

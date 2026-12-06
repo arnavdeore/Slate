@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { categoryNames } from '../data/dashboard'
 import type { CategoryKey, DeadlineRow, DeadlineStatus } from '../data/dashboard'
+import { statusNames } from '../data/tasks'
 
 type Filter = 'all' | 'overdue' | 'soon'
 
@@ -19,10 +20,11 @@ const BADGE: Record<CategoryKey, { initial: string; colour: string }> = {
   bi: { initial: 'P', colour: 'bg-amber-pastel text-amber-dark' },
 }
 
+// Only the colours live here. The words come from `statusNames` so this list can never drift from the board's labels.
 const STATUS: Record<DeadlineStatus, { label: string; colour: string }> = {
-  todo: { label: 'To do', colour: 'bg-[#EEF1F6] text-muted-2' },
-  progress: { label: 'In progress', colour: 'bg-blue-pastel text-blue-dark' },
-  waiting: { label: 'Waiting', colour: 'bg-lavender-pastel text-lavender-dark' },
+  pending: { label: statusNames.pending, colour: 'bg-[#EEF1F6] text-muted-2' },
+  progress: { label: statusNames.progress, colour: 'bg-blue-pastel text-blue-dark' },
+  uat: { label: statusNames.uat, colour: 'bg-lavender-pastel text-lavender-dark' },
   overdue: { label: 'Overdue', colour: 'bg-red text-white' },
 }
 

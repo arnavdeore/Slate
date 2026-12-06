@@ -24,6 +24,8 @@ export default function Register() {
   const [confirm, setConfirm] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [sentTo, setSentTo] = useState<string | null>(null)
+  // Set when the address already has an account, so nothing was sent and waiting for an email would be pointless.
+  const [taken, setTaken] = useState<string | null>(null)
 
   // Signed in already (a saved session, or confirmation is switched off in Supabase): go to the Dashboard.
   if (session) return <Navigate to="/" replace />
@@ -44,10 +46,14 @@ export default function Register() {
     if (problems.length > 0) return
 
     setBusy(true)
-    const failure = await signUp(email.trim(), password, fullName)
+    const outcome = await signUp(email.trim(), password, fullName)
     setBusy(false)
-    if (failure) {
-      setErrors([failure])
+    if (typeof outcome !== 'string') {
+      setErrors([outcome.error])
+      return
+    }
+    if (outcome === 'already-registered') {
+      setTaken(email.trim())
       return
     }
     setSentTo(email.trim())
@@ -68,7 +74,30 @@ export default function Register() {
           </span>
         </div>
 
-        {sentTo ? (
+        {taken ? (
+          <>
+            <div>
+              <h1 className="m-0 text-[25px] font-extrabold tracking-[-0.01em]">You already have an account</h1>
+              <p role="status" className="mb-0 mt-2 text-sm leading-[1.6] text-muted">
+                <strong className="text-ink">{taken}</strong> is already registered, so no email was sent. Sign in with
+                your password, or reset it if you have forgotten it.
+              </p>
+            </div>
+            <Link to="/login" className="pillbtn dark h-[54px] text-[15px] no-underline">
+              Go to sign in
+            </Link>
+            <button
+              type="button"
+              className="min-h-11 cursor-pointer border-0 bg-transparent font-sans text-[13px] font-semibold text-navy"
+              onClick={() => {
+                setTaken(null)
+                setEmail('')
+              }}
+            >
+              Use a different email
+            </button>
+          </>
+        ) : sentTo ? (
           <>
             <div>
               <h1 className="m-0 text-[25px] font-extrabold tracking-[-0.01em]">Check your email</h1>

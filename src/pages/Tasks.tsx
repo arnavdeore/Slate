@@ -107,7 +107,7 @@ export default function Tasks() {
       repeatDays: form.repeatDays,
     }
     // A finished task keeps its original finish date; one that has just been set to Done gets today; any other status clears it.
-    const completedOn = edits.status !== 'done' ? '' : editing.status === 'done' ? editing.completedOn : today
+    const completedOn = edits.status !== 'completed' ? '' : editing.status === 'completed' ? editing.completedOn : today
     try {
       await updateTask(editing.id, edits, completedOn)
       setTasks((all) => sortTasks(all.map((task) => (task.id === editing.id ? { ...task, ...edits, completedOn } : task))))
@@ -115,7 +115,7 @@ export default function Tasks() {
       setEditId('')
       // Setting a repeating task to Done here starts the next copy too, exactly as the card button does.
       const repeated =
-        edits.status === 'done' && editing.status !== 'done'
+        edits.status === 'completed' && editing.status !== 'completed'
           ? await addNextCopy({ ...editing, ...edits, completedOn })
           : ''
       setToast(`Saved changes to "${edits.title}".${repeated}`)
@@ -149,6 +149,18 @@ export default function Tasks() {
   // ever open. Returns a sentence to add to the toast, or '' when the task does not repeat.
   async function addNextCopy(task: Task): Promise<string> {
     if (!task.repeat) return ''
+    // Only ONE copy of a repeating task is ever open. Without this check, finishing a task, REOPENING it and
+    // finishing it again made a second future copy, then a third, each needing deleting by hand. The test is the
+    // rule itself rather than a "already made one" flag, so deleting the future copy and finishing again correctly
+    // makes a fresh one.
+    const alreadyWaiting = tasks.some(
+      (other) =>
+        other.id !== task.id &&
+        other.status !== 'completed' &&
+        other.repeat === task.repeat &&
+        other.title.trim() === task.title.trim(),
+    )
+    if (alreadyWaiting) return ' The next one is already on the board.'
     try {
       const next = await repeatTask(task, today)
       if (!next) return ''
@@ -167,7 +179,7 @@ export default function Tasks() {
     try {
       const result = await saveEodUpdate(update, today)
       // Create the next copy before reloading, so the reload brings it back with everything else.
-      const repeated = result === 'saved' && update.statusAfter === 'done' && task.status !== 'done' ? await addNextCopy(task) : ''
+      const repeated = result === 'saved' && update.statusAfter === 'completed' && task.status !== 'completed' ? await addNextCopy(task) : ''
       const refreshFailed = await reload(true)
       if (refreshFailed) setToast(refreshFailed)
       setSelectedId(task.id)
@@ -187,12 +199,12 @@ export default function Tasks() {
   async function moveTask(id: string, to: TaskStatus) {
     const before = tasks.find((task) => task.id === id)
     setTasks((all) =>
-      sortTasks(all.map((task) => (task.id === id ? { ...task, status: to, completedOn: to === 'done' ? today : '' } : task))),
+      sortTasks(all.map((task) => (task.id === id ? { ...task, status: to, completedOn: to === 'completed' ? today : '' } : task))),
     )
     setSelectedId(id)
     try {
       await setTaskStatus(id, to, today)
-      if (to === 'done' && before && before.status !== 'done') {
+      if (to === 'completed' && before && before.status !== 'completed') {
         const repeated = await addNextCopy(before)
         if (repeated) setToast(`Finished "${before.title}".${repeated}`)
       }
@@ -210,12 +222,19 @@ export default function Tasks() {
   )
   const visibleCount = (status: TaskStatus) => visibleTasks.filter((task) => task.status === status).length
 
+  // The newest EOD comment for each task, so a card can show it without it being written into the task's own notes.
+  // `eodLog` already arrives newest first, so the first entry seen for a task is the latest one.
+  const latestUpdates: Record<string, string> = {}
+  for (const entry of eodLog) {
+    if (!latestUpdates[entry.taskId] && entry.comment.trim()) latestUpdates[entry.taskId] = entry.comment.trim()
+  }
+
   const open = openTasks(tasks)
   const overdue = overdueCount(tasks, today)
   const dueWeek = dueInWeekCount(tasks, today)
   const hoursToday = hoursLoggedOn(eodLog, today)
   const tasksToday = tasksLoggedOn(eodLog, today)
-  const countOf = (status: 'todo' | 'progress' | 'waiting') => tasks.filter((task) => task.status === status).length
+  const countOf = (status: 'pending' | 'progress' | 'uat') => tasks.filter((task) => task.status === status).length
 
   return (
     <>
@@ -233,7 +252,7 @@ export default function Tasks() {
           <StatTile
             label="Open tasks"
             value={String(open.length)}
-            sub={`${countOf('todo')} to do · ${countOf('progress')} in progress · ${countOf('waiting')} waiting`}
+            sub={`${countOf('pending')} pending · ${countOf('progress')} in progress · ${countOf('uat')} in UAT`}
             tone="blue"
           />
           <StatTile
@@ -384,6 +403,7 @@ export default function Tasks() {
           onLog={openEod}
           onEdit={setEditId}
           onView={setViewId}
+          latestUpdates={latestUpdates}
         />
       )}
 

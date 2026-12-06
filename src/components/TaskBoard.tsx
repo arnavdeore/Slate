@@ -3,10 +3,10 @@ import type { Task, TaskStatus } from '../data/tasks'
 import TaskCard from './TaskCard'
 
 const COLUMNS: { status: TaskStatus; dot: string }[] = [
-  { status: 'todo', dot: 'bg-[#8A94A8]' },
+  { status: 'pending', dot: 'bg-[#8A94A8]' },
   { status: 'progress', dot: 'bg-blue' },
-  { status: 'waiting', dot: 'bg-lavender' },
-  { status: 'done', dot: 'bg-green' },
+  { status: 'uat', dot: 'bg-lavender' },
+  { status: 'completed', dot: 'bg-green' },
 ]
 
 type TaskBoardProps = {
@@ -20,22 +20,34 @@ type TaskBoardProps = {
   onLog?: (id: string) => void
   onEdit?: (id: string) => void
   onView?: (id: string) => void
+  /** Newest EOD comment per task id, so a card can show it without it being written into the task's own notes. */
+  latestUpdates?: Record<string, string>
 }
 
 /** The four-column board. On a phone it shows one status at a time. Layout from design/Tasks.dc.html. */
-export default function TaskBoard({ tasks, today, selectedId, phoneStatus, onMove, onLog, onEdit, onView }: TaskBoardProps) {
+export default function TaskBoard({
+  tasks,
+  today,
+  selectedId,
+  phoneStatus,
+  onMove,
+  onLog,
+  onEdit,
+  onView,
+  latestUpdates,
+}: TaskBoardProps) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(292px,1fr))] items-start gap-[18px]">
       {COLUMNS.map((column) => {
         const cards = tasks.filter((task) => task.status === column.status)
         const name = statusNames[column.status]
-        const overdue = column.status === 'done' ? 0 : cards.filter((task) => task.fixed < today).length
+        const overdue = column.status === 'completed' ? 0 : cards.filter((task) => task.fixed < today).length
         // Open columns say how much work is left; Done says how much was logged.
         const hours =
-          column.status === 'done'
+          column.status === 'completed'
             ? cards.reduce((sum, task) => sum + task.loggedHours, 0)
             : cards.reduce((sum, task) => sum + Math.max(0, task.estimateHours - task.loggedHours), 0)
-        const hoursText = `${Math.round(hours * 10) / 10}h ${column.status === 'done' ? 'logged' : 'still to do'}`
+        const hoursText = `${Math.round(hours * 10) / 10}h ${column.status === 'completed' ? 'logged' : 'still to do'}`
         return (
           <section
             key={column.status}
@@ -73,6 +85,7 @@ export default function TaskBoard({ tasks, today, selectedId, phoneStatus, onMov
                 onLog={onLog}
                 onEdit={onEdit}
                 onView={onView}
+                latestUpdate={latestUpdates?.[task.id]}
               />
             ))}
 

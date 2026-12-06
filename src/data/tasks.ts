@@ -1,14 +1,16 @@
 // Types and names for the Tasks page. The data itself comes from Supabase (see src/lib/tasksApi.ts).
 import type { CategoryKey, Mood } from './dashboard'
 
-export type TaskStatus = 'todo' | 'progress' | 'waiting' | 'done'
+export type TaskStatus = 'pending' | 'progress' | 'uat' | 'completed'
 export type Priority = 'low' | 'medium' | 'high'
 
 export const statusNames: Record<TaskStatus, string> = {
-  todo: 'To do',
+  // The words on screen. They match the codes stored in the database one for one (renamed together on 2026-11-30,
+  // see supabase/rename-status-values.sql), so a future reword must change BOTH or saving will fail the check rule.
+  pending: 'Pending',
   progress: 'In progress',
-  waiting: 'Waiting',
-  done: 'Done',
+  uat: 'UAT',
+  completed: 'Completed',
 }
 
 /** How a task repeats. See supabase/repeat-tasks.sql and src/lib/repeat.ts. */

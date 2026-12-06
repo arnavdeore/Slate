@@ -38,7 +38,7 @@ const BLANK: Form = {
   tentative: '',
   fixed: '',
   estimate: '',
-  status: 'todo',
+  status: 'pending',
   notes: '',
   repeat: '',
   repeatDays: [],

@@ -15,12 +15,34 @@ function looksLikeEmail(text: string): boolean {
  */
 export default function Login() {
   const navigate = useNavigate()
-  const { session, signIn } = useAuth()
+  const { session, signIn, sendPasswordReset } = useAuth()
   const [busy, setBusy] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [showReset, setShowReset] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetNote, setResetNote] = useState('')
+
+  // Sends the "set a new password" email. The reply is the same whether or not the address has an account.
+  async function sendReset() {
+    if (resetBusy) return
+    const address = resetEmail.trim()
+    if (!looksLikeEmail(address)) {
+      setErrors(['Enter the email address you sign in with.'])
+      return
+    }
+    setErrors([])
+    setResetBusy(true)
+    const failure = await sendPasswordReset(address)
+    setResetBusy(false)
+    if (failure) {
+      setErrors([failure])
+      return
+    }
+    setResetNote(`If ${address} has an account, a link is on its way. It works once and expires after an hour.`)
+  }
 
   // Already signed in (for example a saved session on this device): go straight to the Dashboard.
   if (session) return <Navigate to="/" replace />
@@ -111,15 +133,43 @@ export default function Login() {
           <button
             type="button"
             className="min-h-11 cursor-pointer border-0 bg-transparent font-sans text-[13px] font-semibold text-navy"
-            onClick={() => setShowReset(true)}
+            onClick={() => { setShowReset(true); setResetEmail((current) => current || email.trim()) }}
           >
             Forgot password
           </button>
           {showReset && (
-            <p role="status" className="m-0 text-center text-xs leading-[1.55] text-muted">
-              Reset by email is not set up yet. To change your password, open your Supabase project, go to Authentication,
-              then Users, and reset it there.
-            </p>
+            // Deliberately always says "if that address has an account": confirming it would let anyone test who has
+            // signed up. The email field starts from whatever was typed above.
+            <div className="flex w-full flex-col gap-2.5">
+              {resetNote ? (
+                <p role="status" className="m-0 rounded-[16px] bg-green-pastel px-4 py-3 text-xs leading-[1.55] text-green-dark">
+                  {resetNote}
+                </p>
+              ) : (
+                <>
+                  <p className="m-0 text-center text-xs leading-[1.55] text-muted">
+                    Enter your email and we will send you a link to set a new password.
+                  </p>
+                  <input
+                    className="fld"
+                    type="email"
+                    autoComplete="username"
+                    placeholder="you@example.com"
+                    value={resetEmail}
+                    onChange={(event) => setResetEmail(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="pillbtn light h-11 text-sm"
+                    disabled={resetBusy}
+                    aria-busy={resetBusy}
+                    onClick={sendReset}
+                  >
+                    {resetBusy ? 'Sending…' : 'Send reset link'}
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </div>
 

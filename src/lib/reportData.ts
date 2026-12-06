@@ -117,7 +117,7 @@ export function buildMonthReport(tasks: Task[], eodLog: EodUpdate[], key: string
   const label = monthLabel(key)
 
   const finishedTasks = tasks
-    .filter((task) => task.status === 'done' && task.completedOn.startsWith(key))
+    .filter((task) => task.status === 'completed' && task.completedOn.startsWith(key))
     .sort((a, b) => a.completedOn.localeCompare(b.completedOn) || a.title.localeCompare(b.title))
   const finished: FinishedRow[] = finishedTasks.map((task) => ({
     task,
@@ -136,7 +136,7 @@ export function buildMonthReport(tasks: Task[], eodLog: EodUpdate[], key: string
 
   // Comparing with "<key>-31" works because ISO dates sort as text (every day of the month is on or before the 31st).
   const stillOpen: OpenRow[] = tasks
-    .filter((task) => task.status !== 'done' && task.fixed <= `${key}-31`)
+    .filter((task) => task.status !== 'completed' && task.fixed <= `${key}-31`)
     .sort((a, b) => a.fixed.localeCompare(b.fixed) || a.title.localeCompare(b.title))
     .map((task) => {
       const left = daysBetween(today, task.fixed)
@@ -164,7 +164,7 @@ export function buildMonthReport(tasks: Task[], eodLog: EodUpdate[], key: string
 
   const summary: string[] = []
   if (finished.length === 0) {
-    summary.push(`No tasks were marked Done in ${label}.`)
+    summary.push(`No tasks were marked Completed in ${label}.`)
   } else {
     summary.push(
       `In ${label} you finished ${plural(finished.length, 'task', 'tasks')}. ${onTime} of them met the fixed date (${onTimePercent}%, against your ${FIXED_TARGET_PERCENT}% goal).`,

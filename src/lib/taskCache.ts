@@ -11,7 +11,8 @@ import type { Profile } from './profileApi'
  */
 
 const PREFIX = 'slate:data:'
-const VERSION = 1
+// Bumped to 2 on 2026-11-30: version 1 copies hold the OLD status codes (todo/waiting/done) and must be discarded.
+const VERSION = 2
 
 export type CachedData = { tasks: Task[]; log: EodUpdate[] }
 

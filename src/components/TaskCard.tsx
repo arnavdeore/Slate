@@ -19,10 +19,10 @@ const PRIORITY_STYLE: Record<Priority, { label: string; colour: string }> = {
 
 /** What the dark button does, and where the card goes when it is pressed. */
 const MOVE: Record<TaskStatus, { to: TaskStatus; label: string }> = {
-  todo: { to: 'progress', label: 'Start' },
-  progress: { to: 'done', label: 'Mark done' },
-  waiting: { to: 'progress', label: 'Resume' },
-  done: { to: 'progress', label: 'Reopen' },
+  pending: { to: 'progress', label: 'Start' },
+  progress: { to: 'completed', label: 'Mark done' },
+  uat: { to: 'progress', label: 'Resume' },
+  completed: { to: 'progress', label: 'Reopen' },
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -33,11 +33,11 @@ type BadgeIcon = 'clock' | 'alert' | 'check'
 
 /** The badge above the progress bar: how close the fixed date is (or how it ended), with a colour that says how urgent it is. */
 function statusBadge(task: Task, today: string): { text: string; colour: string; icon: BadgeIcon; late: boolean } {
-  if (task.status === 'done') {
+  if (task.status === 'completed') {
     const late = daysBetween(task.fixed, task.completedOn)
     return late > 0
-      ? { text: `Done ${formatIso(task.completedOn)}, ${plural(late, 'day', 'days')} late`, colour: 'bg-red-pastel text-red-dark', icon: 'alert', late: false }
-      : { text: `Done ${formatIso(task.completedOn)}, on time`, colour: 'bg-green-pastel text-green-dark', icon: 'check', late: false }
+      ? { text: `Completed ${formatIso(task.completedOn)}, ${plural(late, 'day', 'days')} late`, colour: 'bg-red-pastel text-red-dark', icon: 'alert', late: false }
+      : { text: `Completed ${formatIso(task.completedOn)}, on time`, colour: 'bg-green-pastel text-green-dark', icon: 'check', late: false }
   }
   const left = daysBetween(today, task.fixed)
   if (left < 0) {
@@ -68,18 +68,20 @@ type TaskCardProps = {
   onEdit?: (id: string) => void
   /** Opens the read-only Task details pop-up for this card. */
   onView?: (id: string) => void
+  /** The newest EOD comment for this task. Shown separately from `task.notes`, which belongs to the user. */
+  latestUpdate?: string
 }
 
 /** One card on the Tasks board. Each status has its own look (see .tcard.st-* in index.css). Compact on purpose. Layout from design/Tasks.dc.html. */
-export default function TaskCard({ task, today, selected, onMove, onLog, onEdit, onView }: TaskCardProps) {
+export default function TaskCard({ task, today, selected, onMove, onLog, onEdit, onView, latestUpdate }: TaskCardProps) {
   const category = CATEGORY_STYLE[task.category]
   const priority = PRIORITY_STYLE[task.priority]
   const badge = statusBadge(task, today)
-  const finished = task.status === 'done'
+  const finished = task.status === 'completed'
   const move = MOVE[task.status]
   const percent = task.estimateHours ? Math.min(100, Math.round((task.loggedHours / task.estimateHours) * 100)) : 0
   const hoursText = task.estimateHours
-    ? task.status === 'todo'
+    ? task.status === 'pending'
       ? `Est ${task.estimateHours}h`
       : `${task.loggedHours} of ${task.estimateHours}h`
     : task.loggedHours
@@ -135,7 +137,7 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
       </div>
 
       {/* Waiting cards show the note as a callout (it says what they are waiting for); other open cards show one line. */}
-      {task.notes && task.status === 'waiting' && (
+      {task.notes && task.status === 'uat' && (
         <p className="m-0 flex items-start gap-1.5 rounded-xl bg-white/70 px-2.5 py-1.5 text-xs leading-[1.5] text-lavender-dark">
           <svg aria-hidden="true" className="mt-[3px] flex-none" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
             <rect x="5" y="4" width="5" height="16" rx="1.5" />
@@ -144,8 +146,14 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
           <span className="line-clamp-2">{task.notes}</span>
         </p>
       )}
-      {task.notes && (task.status === 'todo' || task.status === 'progress') && (
+      {task.notes && (task.status === 'pending' || task.status === 'progress') && (
         <p className="m-0 line-clamp-1 text-xs leading-[1.5] text-muted-2">{task.notes}</p>
+      )}
+      {/* The latest end-of-day comment, read from the EOD log. It is shown BESIDE the notes, never written over them. */}
+      {latestUpdate && task.status !== 'completed' && (
+        <p className="m-0 line-clamp-1 text-xs leading-[1.5] text-blue-dark">
+          <span className="font-bold">EOD</span> {latestUpdate}
+        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -167,7 +175,7 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
       </div>
 
       {/* To do cards have nothing logged yet, so they skip the bar. */}
-      {(task.status === 'progress' || task.status === 'waiting') && (
+      {(task.status === 'progress' || task.status === 'uat') && (
         <div className="h-2 overflow-hidden rounded-full bg-white/80">
           <div className={`h-full rounded-full ${category.bar}`} style={{ width: `${percent}%` }} />
         </div>
