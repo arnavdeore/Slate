@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import SlateMark from '../components/SlateMark'
 import { useAuth } from '../lib/authContext'
+import { hasIdleNotice } from '../lib/idle'
 
 /** Whether the text looks like an email address (something, an @, something, a dot, something). */
 function looksLikeEmail(text: string): boolean {
@@ -20,6 +21,8 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<string[]>([])
+  // Set when the last session ended because nothing was touched for 30 minutes.
+  const [idleNotice] = useState(hasIdleNotice)
   const [showReset, setShowReset] = useState(false)
   const [resetEmail, setResetEmail] = useState('')
   const [resetBusy, setResetBusy] = useState(false)
@@ -88,6 +91,15 @@ export default function Login() {
             This is a private portal. Only your account can open your tasks.
           </p>
         </div>
+
+        {idleNotice && errors.length === 0 && (
+          <div
+            role="status"
+            className="rounded-[18px] bg-blue-pastel px-[18px] py-4 text-[13.5px] font-semibold leading-[1.5] text-blue-dark"
+          >
+            You were signed out after 30 minutes without activity. Sign in again to continue.
+          </div>
+        )}
 
         {errors.length > 0 && (
           <div

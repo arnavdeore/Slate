@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AuthContext, PASSWORD_MIN } from '../lib/authContext'
+import { clearActive, clearIdleNotice, isIdleTooLong, leaveIdleNotice, watchIdle } from '../lib/idle'
 import { clearCache } from '../lib/taskCache'
 import type { AuthState } from '../lib/authContext'
 import { supabase } from '../lib/supabase'
@@ -70,7 +71,17 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (active) setSession(data.session)
+        if (!active) return
+        // A session saved on this device is only trusted if the person was here in the last 30 minutes.
+        if (data.session && isIdleTooLong()) {
+          leaveIdleNotice()
+          clearCache()
+          clearActive()
+          void supabase.auth.signOut().catch(() => {})
+          setSession(null)
+          return
+        }
+        setSession(data.session)
       })
       .catch(() => {})
       .finally(() => {
@@ -88,6 +99,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // While someone is signed in, watch for 30 minutes of doing nothing (see src/lib/idle.ts) and sign them out.
+  const signedIn = session !== null
+  useEffect(() => {
+    if (!signedIn) return
+    return watchIdle(() => {
+      leaveIdleNotice()
+      clearCache()
+      clearActive()
+      void supabase.auth.signOut().catch(() => {})
+      setSession(null)
+    })
+  }, [signedIn])
+
   const value = useMemo<AuthState>(
     () => ({
       session,
@@ -95,6 +119,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       async signIn(email, password) {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) return signInMessage(error)
+        clearIdleNotice()
         // Set it right away so the guard lets the next page through without waiting for the change event.
         setSession(data.session)
         return null
@@ -165,6 +190,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         clearCache()
+        clearActive()
         await supabase.auth.signOut()
         setSession(null)
       },
