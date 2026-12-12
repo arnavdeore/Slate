@@ -26,7 +26,6 @@ type TaskRow = {
   estimate_hours: number | string
   completed_on: string | null
   started_on: string | null
-  finished_on: string | null
   submitted_at: string | null
   notes: string
   repeat_rule: RepeatRule | null
@@ -124,7 +123,6 @@ function toTask(row: TaskRow, loggedHours: number): Task {
     loggedHours: Math.round(loggedHours * 100) / 100,
     completedOn: row.completed_on ?? '',
     startedOn: row.started_on ?? '',
-    finishedOn: row.finished_on ?? '',
     submittedAt: row.submitted_at ?? '',
     notes: row.notes,
     repeat: row.repeat_rule ?? '',
@@ -190,7 +188,7 @@ export async function loadTasksAndLog(): Promise<{ tasks: Task[]; log: EodUpdate
   return { tasks, log }
 }
 
-/** Adds a task and returns it as saved. `today` stamps the completed date when the task is added already Done. */
+/** Adds a task and returns it as saved. A task added already Completed is finished on `finishedOn` when given, else `today`. */
 export async function insertTask(newTask: NewTask, today: string): Promise<Task> {
   const { data, error } = await supabase
     .from('tasks')
@@ -201,11 +199,10 @@ export async function insertTask(newTask: NewTask, today: string): Promise<Task>
       status: newTask.status,
       start_date: newTask.start || null,
       started_on: newTask.startedOn || null,
-      finished_on: newTask.finishedOn || null,
       tentative_date: newTask.tentative || null,
       fixed_date: newTask.fixed,
       estimate_hours: newTask.estimateHours,
-      completed_on: newTask.status === 'completed' ? today : null,
+      completed_on: newTask.status === 'completed' ? newTask.finishedOn || today : null,
       notes: newTask.notes,
       ...repeatColumns(newTask),
     })
@@ -230,7 +227,6 @@ export async function updateTask(id: string, edits: TaskEdits, completedOn: stri
       priority: edits.priority,
       start_date: edits.start || null,
       started_on: edits.startedOn || null,
-      finished_on: edits.finishedOn || null,
       tentative_date: edits.tentative || null,
       fixed_date: edits.fixed,
       estimate_hours: edits.estimateHours,
@@ -294,14 +290,52 @@ export async function setTaskStatus(id: string, status: TaskStatus, today: strin
 }
 
 /**
- * Saves an end-of-day update: adds the log entry, then sets the task's status and note to match.
- * Two requests (the entry first). Resolves to 'saved', or to 'logged-only' when the entry was saved but the task could not be
- * changed (the hours still count). Throws when nothing was saved.
+ * Marks a task Completed using the dates the user gave in the Mark as done dialog.
+ *  - `finishedOn` becomes `completed_on`, the date the on-time score uses. So "on time or delayed" follows the day the
+ *    work was really finished, not the day the button was pressed.
+ *  - `startedOn` is a record only ('' clears it).
+ * The real moment of pressing is stamped separately by a database trigger (`tasks.submitted_at`), so it is never lost.
  */
-export async function saveEodUpdate(update: NewEodUpdate, today: string): Promise<'saved' | 'logged-only'> {
+export async function completeTask(id: string, dates: { startedOn: string; finishedOn: string }): Promise<void> {
+  const { data, error } = await supabase
+    .from('tasks')
+    .update({ status: 'completed', completed_on: dates.finishedOn, started_on: dates.startedOn || null })
+    .eq('id', id)
+    .select('id')
+  if (error) throw failure(error)
+  if (!data || data.length === 0) throw new Error('That task could not be found. Reload the page.')
+}
+
+/**
+ * What saving an EOD update did:
+ *  - 'saved'        the entry was logged AND the task's status was updated to match.
+ *  - 'history-only' the entry was logged for an EARLIER day than the task's newest update, so it is history and the task's
+ *                   current status was deliberately left alone.
+ *  - 'logged-only'  the entry was logged but the task could not be changed (the hours still count).
+ */
+export type EodSaveResult = 'saved' | 'history-only' | 'logged-only'
+
+/**
+ * Saves an end-of-day update for the day in `update.date` (not necessarily today, so several days can be caught up in one
+ * sitting). Adds the log entry, then sets the task's status to match, but ONLY when this is the newest-dated update for the
+ * task. Otherwise logging Monday after Wednesday already said Completed would quietly reopen the task. Throws when nothing was
+ * saved.
+ */
+export async function saveEodUpdate(update: NewEodUpdate): Promise<EodSaveResult> {
+  // Is there already an update for a LATER day? Checked first, so a failure here saves nothing. Updates on the SAME day
+  // count as older: the one saved last wins, as it always did.
+  const newer = await supabase
+    .from('eod_updates')
+    .select('id')
+    .eq('task_id', update.taskId)
+    .gt('entry_date', update.date)
+    .limit(1)
+  if (newer.error) throw failure(newer.error)
+  const decidesStatus = (newer.data ?? []).length === 0
+
   const { error: logError } = await supabase.from('eod_updates').insert({
     task_id: update.taskId,
-    entry_date: today,
+    entry_date: update.date,
     hours: update.hours,
     mood: update.mood,
     status_after: update.statusAfter,
@@ -310,6 +344,8 @@ export async function saveEodUpdate(update: NewEodUpdate, today: string): Promis
   })
   if (logError) throw failure(logError)
 
+  if (!decidesStatus) return 'history-only'
+
   const { error: taskError } = await supabase
     .from('tasks')
     .update({
@@ -317,7 +353,11 @@ export async function saveEodUpdate(update: NewEodUpdate, today: string): Promis
       // the EOD comment, which silently destroyed whatever they had typed. The card shows the latest comment by
       // reading the eod_updates rows instead (see `latestUpdates` in Tasks.tsx).
       status: update.statusAfter,
-      completed_on: update.statusAfter === 'completed' ? today : null,
+      // THE ON-TIME RULE FOR A LATE UPDATE (decided 2026-12-12, Arnav was offered it and the default was applied): a task
+      // finished by an update counts as finished on THAT UPDATE'S OWN DAY, so catching up on Thursday for a Monday finish is
+      // not scored as late. To score by the day the button was pressed instead, replace `update.date` with today's date.
+      // The real moment it was saved is recorded separately and untouched (tasks.submitted_at, set by a database trigger).
+      completed_on: update.statusAfter === 'completed' ? update.date : null,
     })
     .eq('id', update.taskId)
   return taskError ? 'logged-only' : 'saved'

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import AddTaskModal from '../components/AddTaskModal'
 import EodLog from '../components/EodLog'
 import EodModal from '../components/EodModal'
+import MarkDoneModal from '../components/MarkDoneModal'
 import StaleBanner from '../components/StaleBanner'
 import StatTile from '../components/StatTile'
 import TaskBoard from '../components/TaskBoard'
@@ -14,6 +15,7 @@ import { statusNames } from '../data/tasks'
 import type { NewEodUpdate, NewTask, Task, TaskEdits, TaskStatus } from '../data/tasks'
 import { formatIso, todayIso } from '../lib/dates'
 import {
+  completeTask,
   deleteTask,
   errorMessage,
   insertTask,
@@ -23,7 +25,7 @@ import {
   sortTasks,
   updateTask,
 } from '../lib/tasksApi'
-import { dueInWeekCount, hoursLoggedOn, openTasks, overdueCount, tasksLoggedOn } from '../lib/taskStats'
+import { dueInWeekCount, finishVerdict, hoursLoggedOn, openTasks, overdueCount, tasksLoggedOn } from '../lib/taskStats'
 import { useTasksData } from '../lib/tasksDataContext'
 
 export type CategoryFilter = CategoryKey | 'all'
@@ -57,6 +59,9 @@ export default function Tasks() {
   // The Task details pop-up (read-only): the id of the task being viewed, or '' when it is closed.
   const [viewId, setViewId] = useState('')
   const viewing = tasks.find((task) => task.id === viewId)
+  // The Mark as done dialog: the id of the task being finished, or '' when it is closed.
+  const [doneId, setDoneId] = useState('')
+  const finishing = tasks.find((task) => task.id === doneId)
   // Today on this device (local time), so an evening in India still counts as today.
   const today = todayIso()
 
@@ -109,8 +114,12 @@ export default function Tasks() {
       repeat: form.repeat,
       repeatDays: form.repeatDays,
     }
-    // A finished task keeps its original finish date; one that has just been set to Done gets today; any other status clears it.
-    const completedOn = edits.status !== 'completed' ? '' : editing.status === 'completed' ? editing.completedOn : today
+    // The finish date typed in the pop-up decides on time or delayed. Without one, a finished task keeps its date and a
+    // newly finished one gets today; any other status clears it.
+    const completedOn =
+      edits.status !== 'completed'
+        ? ''
+        : form.finishedOn || (editing.status === 'completed' ? editing.completedOn : today)
     try {
       await updateTask(editing.id, edits, completedOn)
       setTasks((all) => sortTasks(all.map((task) => (task.id === editing.id ? { ...task, ...edits, completedOn } : task))))
@@ -180,17 +189,22 @@ export default function Tasks() {
     const task = tasks.find((item) => item.id === update.taskId)
     if (!task) return 'That task could not be found. Reload the page.'
     try {
-      const result = await saveEodUpdate(update, today)
-      // Create the next copy before reloading, so the reload brings it back with everything else.
+      const result = await saveEodUpdate(update)
+      // Create the next copy before reloading, so the reload brings it back with everything else. Only when this update
+      // really finished the task: a 'history-only' update never changes the task's status.
       const repeated = result === 'saved' && update.statusAfter === 'completed' && task.status !== 'completed' ? await addNextCopy(task) : ''
       const refreshFailed = await reload(true)
       if (refreshFailed) setToast(refreshFailed)
       setSelectedId(task.id)
       setEodOpen(false)
+      // Name the day when it is not today, so a catch-up entry shows which day it landed on.
+      const day = update.date === today ? '' : ` for ${formatIso(update.date)}`
       setToast(
         result === 'saved'
-          ? `EOD update saved for "${task.title}".${repeated}`
-          : 'Update logged, but the task status could not be changed. Set it again from the card.',
+          ? `EOD update saved${day} for "${task.title}".${repeated}`
+          : result === 'history-only'
+            ? `EOD update saved${day} for "${task.title}". The task keeps its status, because it has a newer update.`
+            : 'Update logged, but the task status could not be changed. Set it again from the card.',
       )
       return null
     } catch (error) {
@@ -201,6 +215,11 @@ export default function Tasks() {
   // The card moves at once and the save runs behind it. If the save fails, say so and reload the true state.
   async function moveTask(id: string, to: TaskStatus) {
     const before = tasks.find((task) => task.id === id)
+    // Finishing a task asks when the work really started and finished first.
+    if (to === 'completed' && before && before.status !== 'completed') {
+      setDoneId(id)
+      return
+    }
     setTasks((all) =>
       sortTasks(all.map((task) => (task.id === id ? { ...task, status: to, completedOn: to === 'completed' ? today : '' } : task))),
     )
@@ -214,6 +233,27 @@ export default function Tasks() {
     } catch (error) {
       setToast(errorMessage(error))
       void reload(true)
+    }
+  }
+
+  // Completes the task with the dates typed in the Mark as done dialog. The finish date becomes the completion date, so it
+  // decides on time or delayed. Resolves to null on success, or a message the dialog shows.
+  async function confirmDone(dates: { startedOn: string; finishedOn: string }): Promise<string | null> {
+    const task = tasks.find((item) => item.id === doneId)
+    if (!task) return 'That task could not be found. Reload the page.'
+    try {
+      await completeTask(task.id, dates)
+      const finished: Task = { ...task, status: 'completed', completedOn: dates.finishedOn, startedOn: dates.startedOn }
+      setTasks((all) => sortTasks(all.map((item) => (item.id === task.id ? finished : item))))
+      setSelectedId(task.id)
+      setDoneId('')
+      const repeated = await addNextCopy(task)
+      const verdict = finishVerdict(task.fixed, dates.finishedOn)
+      setToast(`Finished "${task.title}": ${verdict.headline.toLowerCase()}.${repeated}`)
+      void reload(true)
+      return null
+    } catch (error) {
+      return errorMessage(error)
     }
   }
 
@@ -429,10 +469,23 @@ export default function Tasks() {
           }}
         />
       )}
-      {addOpen && <AddTaskModal onClose={closeAdd} onAdd={addTask} />}
+      {addOpen && <AddTaskModal onClose={closeAdd} onAdd={addTask} today={today} />}
+      {finishing && (
+        <MarkDoneModal
+          key={finishing.id}
+          task={finishing}
+          today={today}
+          suggestedStart={eodLog
+            .filter((entry) => entry.taskId === finishing.id)
+            .reduce((earliest, entry) => (!earliest || entry.date < earliest ? entry.date : earliest), '')}
+          onClose={() => setDoneId('')}
+          onConfirm={confirmDone}
+        />
+      )}
       {editing && (
         <AddTaskModal
           key={editing.id}
+          today={today}
           editing={editing}
           updateCount={eodLog.filter((entry) => entry.taskId === editing.id).length}
           onClose={() => setEditId('')}
@@ -441,7 +494,7 @@ export default function Tasks() {
         />
       )}
       {eodOpen && (
-        <EodModal tasks={tasks} initialTaskId={eodTaskId} onClose={() => setEodOpen(false)} onSave={saveEod} />
+        <EodModal today={today} tasks={tasks} initialTaskId={eodTaskId} onClose={() => setEodOpen(false)} onSave={saveEod} />
       )}
       {toast && <Toast message={toast} />}
     </>

@@ -174,7 +174,19 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
             {move.label}
           </button>
         ) : (
-          <span className="text-xs font-bold text-[#2E384D]">{hoursText}</span>
+          <span className="flex items-center gap-2.5">
+            {/* A UAT task that passes can be finished straight from here. */}
+            {task.status === 'uat' && (
+              <button
+                type="button"
+                className="cursor-pointer border-0 bg-transparent px-1 py-1 font-sans text-xs font-bold text-navy underline-offset-2 hover:underline"
+                onClick={() => onMove(task.id, 'completed')}
+              >
+                Mark done
+              </button>
+            )}
+            <span className="text-xs font-bold text-[#2E384D]">{hoursText}</span>
+          </span>
         )}
       </div>
 
@@ -194,6 +206,17 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
           >
             EOD update
           </button>
+          {/* In progress work goes to UAT for testing; this sits between EOD update and Mark done. */}
+          {task.status === 'progress' && (
+            <button
+              type="button"
+              className="pillbtn light h-11 flex-1 px-2 text-[13px] shadow-none md:h-9 md:text-xs"
+              style={{ background: 'var(--color-lavender-pastel)', color: 'var(--color-lavender-dark)' }}
+              onClick={() => onMove(task.id, 'uat')}
+            >
+              Send to UAT
+            </button>
+          )}
           <button
             type="button"
             className="pillbtn dark h-11 flex-1 px-3 text-[13px] md:h-9 md:text-xs"

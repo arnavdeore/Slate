@@ -46,12 +46,19 @@ export type Task = {
   status: TaskStatus
   estimateHours: number
   loggedHours: number
-  /** ISO date the task was MARKED Completed, or '' while it is open. The only date the on-time score uses. */
+  /**
+   * The day the work was ACTUALLY FINISHED, as the user entered it when marking the task done, or '' while it is open.
+   * This is the ONE finish date in Slate and the only one the on-time score uses (decided 2026-12-12: the date you give
+   * decides on time or delayed, not the day you pressed the button). Past months can therefore change if a task is
+   * entered late.
+   */
   completedOn: string
-  /** What actually happened, typed by the user. Optional, '' when not set, and nothing is scored against them. */
+  /** The day the work actually began, entered when marking the task done. Optional, '' when not set, and never scored. */
   startedOn: string
-  finishedOn: string
-  /** When the task was marked Completed, to the minute. Set by the database, never by the form. '' while open. */
+  /**
+   * The real moment the task was marked Completed, to the minute. Set by a database trigger, never by a form, so it is the
+   * honest record of when the button was pressed even when `completedOn` is a day earlier. '' while open.
+   */
   submittedAt: string
   notes: string
   /** How the task repeats, or '' when it does not. Only one copy is ever open; finishing it creates the next. */
@@ -60,14 +67,21 @@ export type Task = {
   repeatDays: number[]
 }
 
-/** What the Add task form hands over; the page adds the id, the logged hours and the completed date. */
-export type NewTask = Omit<Task, 'id' | 'loggedHours' | 'completedOn' | 'submittedAt'>
+/**
+ * What the Add task form hands over; the page adds the id and the logged hours. `finishedOn` is the finish date typed for a
+ * COMPLETED task (Edit pop-up); it is saved as `completedOn`. '' means "not given", and a task being completed then gets
+ * today. The Add form never asks for it: a new task has not happened yet.
+ */
+export type NewTask = Omit<Task, 'id' | 'loggedHours' | 'completedOn' | 'submittedAt'> & { finishedOn: string }
 
 /** The fields the Edit task pop-up can change (everything the Add task form has, including the status). */
 export type TaskEdits = NewTask
 
-/** What the EOD update form hands over; the page adds the id, the date and the task title. */
-export type NewEodUpdate = Omit<EodUpdate, 'id' | 'date' | 'title'>
+/**
+ * What the EOD update form hands over. The date is the day the WORK was done, chosen on the form (today by default), so an
+ * update can be logged days later; the page adds the id and the task title.
+ */
+export type NewEodUpdate = Omit<EodUpdate, 'id' | 'title'>
 
 export type EodUpdate = {
   id: string

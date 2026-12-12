@@ -117,21 +117,21 @@ export default function ViewTaskModal({ task, updates, today, onClose, onEdit, o
         </div>
 
         {/* What actually happened. Shown only when there is something to show, so an untouched task stays short. */}
-        {(task.startedOn || task.finishedOn || task.submittedAt) && (
+        {(task.startedOn || task.status === 'completed' || task.submittedAt) && (
           <div className="flex flex-wrap gap-x-8 gap-y-2 rounded-[20px] bg-[#F4F7FD] px-[18px] py-[14px]">
             {task.startedOn && (
               <span className="text-[13px] text-muted">
                 Actually started <strong className="font-semibold text-ink">{formatIso(task.startedOn)}</strong>
               </span>
             )}
-            {task.finishedOn && (
+            {task.status === 'completed' && task.completedOn && (
               <span className="text-[13px] text-muted">
-                Actually finished <strong className="font-semibold text-ink">{formatIso(task.finishedOn)}</strong>
+                Finished (counts for score) <strong className="font-semibold text-ink">{formatIso(task.completedOn)}</strong>
               </span>
             )}
             {task.submittedAt && (
               <span className="text-[13px] text-muted">
-                Marked completed <strong className="font-semibold text-ink">{formatStamp(task.submittedAt)}</strong>
+                Button pressed <strong className="font-semibold text-ink">{formatStamp(task.submittedAt)}</strong>
               </span>
             )}
           </div>

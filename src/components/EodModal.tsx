@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Mood } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
 import type { NewEodUpdate, Task, TaskStatus } from '../data/tasks'
+import { daysBetween, formatIso, weekdayOfIso } from '../lib/dates'
 import Modal from './Modal'
 import { SHEET_FOOTER } from './sheetFooter'
 import { STATUS_COLOUR } from './statusColours'
@@ -11,6 +12,8 @@ const STATUS_KEYS = Object.keys(statusNames) as TaskStatus[]
 
 type Form = {
   taskId: string
+  /** The day the work was done (YYYY-MM-DD). Starts on today; change it to log a day you missed. */
+  date: string
   /** Kept as text while typing; turned into a number when the form is checked. */
   hours: string
   /** '' until a task is picked or the status is changed by hand; then the task's own status is used. */
@@ -21,16 +24,20 @@ type Form = {
 }
 
 /** The rules from docs/design-notes.md ("Validation"). Returns the messages to show, empty when the form is fine. */
-function check(form: Form, task: Task | undefined): string[] {
+function check(form: Form, task: Task | undefined, today: string): string[] {
   const errors: string[] = []
   if (!task) errors.push('Pick the task this update is about.')
+  if (!form.date) errors.push('Pick the day this update is for.')
+  else if (form.date > today) errors.push('Pick today or an earlier day. An update cannot be for a day that has not happened yet.')
   if (!form.comment.trim()) errors.push('Write a short update about the task.')
   const hours = form.hours === '' ? 0 : Number(form.hours)
-  if (Number.isNaN(hours) || hours < 0 || hours > 24) errors.push('Hours today should be between 0 and 24.')
+  if (Number.isNaN(hours) || hours < 0 || hours > 24) errors.push('Hours should be between 0 and 24.')
   return errors
 }
 
 type EodModalProps = {
+  /** Today on this device (YYYY-MM-DD). The day field starts here and cannot go past it. */
+  today: string
   /** All tasks; only the ones that are not done can be picked. */
   tasks: Task[]
   /** The task to preselect (when opened from a card's "Log update"), or '' for none. */
@@ -41,11 +48,12 @@ type EodModalProps = {
 }
 
 /** The "EOD update" pop-up. Layout from design/Tasks.dc.html. */
-export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodModalProps) {
+export default function EodModal({ today, tasks, initialTaskId, onClose, onSave }: EodModalProps) {
   const openTasks = tasks.filter((task) => task.status !== 'completed')
   const first = tasks.find((task) => task.id === initialTaskId)
   const [form, setForm] = useState<Form>({
     taskId: first ? first.id : '',
+    date: today,
     hours: '',
     status: first ? first.status : '',
     mood: 'On track',
@@ -57,23 +65,36 @@ export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodM
 
   const task = tasks.find((item) => item.id === form.taskId)
 
+  const isToday = form.date === today
+  // The day in plain words, e.g. "Monday, 7 Dec: 5 days ago." An unset or future date gets no note (the check explains it).
+  const ago = form.date ? daysBetween(form.date, today) : 0
+  const finishing = (form.status || task?.status) === 'completed'
+  let dayNote = ''
+  if (form.date && ago > 0) {
+    dayNote = `${weekdayOfIso(form.date)}, ${formatIso(form.date)}: ${ago === 1 ? 'yesterday' : `${ago} days ago`}. The hours and status below count for that day.`
+    if (finishing && task && task.status !== 'completed') {
+      dayNote += ` The task will count as finished on ${formatIso(form.date)}.`
+    }
+  }
+
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((current) => ({ ...current, [key]: value }))
   }
 
   function reset() {
-    setForm({ taskId: '', hours: '', status: '', mood: 'On track', comment: '', next: '' })
+    setForm({ taskId: '', date: today, hours: '', status: '', mood: 'On track', comment: '', next: '' })
     setErrors([])
   }
 
   async function submit() {
     if (busy) return
-    const problems = check(form, task)
+    const problems = check(form, task, today)
     setErrors(problems)
     if (problems.length > 0 || !task) return
     setBusy(true)
     const failure = await onSave({
       taskId: task.id,
+      date: form.date,
       hours: form.hours === '' ? 0 : Number(form.hours),
       mood: form.mood,
       statusAfter: form.status || task.status,
@@ -88,7 +109,7 @@ export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodM
   return (
     <Modal
       title="EOD update"
-      subtitle="Log what you did today. Hours here feed your performance report."
+      subtitle="Log what you did on the day you choose. Hours here feed your performance report."
       onClose={onClose}
     >
       <div className="flex flex-col gap-[18px]">
@@ -130,10 +151,22 @@ export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodM
         </div>
 
         <div className="grp">
-          <span className="grph">Today</span>
+          <span className="grph">{isToday ? 'Today' : 'That day'}</span>
+          <label className="lbl">
+            For which day?
+            <input
+              className="fld"
+              type="date"
+              max={today}
+              value={form.date}
+              onChange={(event) => set('date', event.target.value)}
+            />
+          </label>
+          {/* Says in words what the chosen day means, so a wrong date is spotted before saving. */}
+          {dayNote && <p className="m-0 -mt-1 text-[13px] leading-[1.6] text-muted">{dayNote}</p>}
           <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
             <label className="lbl">
-              Hours spent today
+              {isToday ? 'Hours spent today' : 'Hours spent that day'}
               <input
                 className="fld"
                 type="number"
@@ -146,7 +179,7 @@ export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodM
               />
             </label>
             <label className="lbl">
-              Status after today
+              {isToday ? 'Status after today' : 'Status after that day'}
               <select
                 className="fld"
                 value={form.status || 'progress'}
@@ -181,7 +214,7 @@ export default function EodModal({ tasks, initialTaskId, onClose, onSave }: EodM
         <div className="grp">
           <span className="grph">Your update</span>
           <label className="lbl">
-            Today’s update
+            {isToday ? 'Today’s update' : 'That day’s update'}
             <textarea
               className="fld"
               rows={4}

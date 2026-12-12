@@ -51,7 +51,7 @@ const BLANK: Form = {
 }
 
 /** The rules from docs/design-notes.md ("Validation"). Returns the messages to show, empty when the form is fine. */
-function check(form: Form): string[] {
+function check(form: Form, today: string): string[] {
   const errors: string[] = []
   if (!form.title.trim()) errors.push('Add a task title.')
   if (!form.fixed) errors.push('Pick a fixed deadline. It drives your on-time score.')
@@ -59,8 +59,12 @@ function check(form: Form): string[] {
     errors.push('The tentative date should not be after the fixed date.')
   }
   // Checked here as well as in the database, so the message is plain instead of a rejected save.
-  if (form.startedOn && form.finishedOn && form.startedOn > form.finishedOn) {
-    errors.push('You cannot have finished the task before you started it.')
+  if (form.status === 'completed') {
+    if (!form.finishedOn) errors.push('Pick the day you finished the task. It decides on time or delayed.')
+    else if (form.finishedOn > today) errors.push('The finish date cannot be in the future.')
+    if (form.startedOn && form.finishedOn && form.startedOn > form.finishedOn) {
+      errors.push('You cannot have finished the task before you started it.')
+    }
   }
   if (form.start && form.fixed && form.start > form.fixed) {
     errors.push('The start date should not be after the fixed date.')
@@ -79,7 +83,7 @@ function formFrom(task: Task): Form {
     priority: task.priority,
     start: task.start,
     startedOn: task.startedOn,
-    finishedOn: task.finishedOn,
+    finishedOn: task.status === 'completed' ? task.completedOn : '',
     tentative: task.tentative,
     fixed: task.fixed,
     estimate: task.estimateHours ? String(task.estimateHours) : '',
@@ -100,10 +104,12 @@ type AddTaskModalProps = {
   onDelete?: () => Promise<string | null>
   /** Edit mode only: how many EOD updates are logged on the task (they are deleted with it). */
   updateCount?: number
+  /** Today as YYYY-MM-DD, the latest finish date allowed. */
+  today: string
 }
 
 /** The "Add task" pop-up, also used as "Edit task". Layout from design/Tasks.dc.html. */
-export default function AddTaskModal({ onClose, onAdd, editing, onDelete, updateCount = 0 }: AddTaskModalProps) {
+export default function AddTaskModal({ onClose, onAdd, editing, onDelete, updateCount = 0, today }: AddTaskModalProps) {
   const [form, setForm] = useState<Form>(() => (editing ? formFrom(editing) : BLANK))
   const [errors, setErrors] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -121,7 +127,7 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
 
   async function submit() {
     if (busy) return
-    const problems = check(form)
+    const problems = check(form, today)
     setErrors(problems)
     if (problems.length > 0) return
     setBusy(true)
@@ -130,8 +136,8 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
       category: form.category,
       priority: form.priority,
       start: form.start,
-      startedOn: form.startedOn,
-      finishedOn: form.finishedOn,
+      startedOn: form.status === 'completed' ? form.startedOn : '',
+      finishedOn: form.status === 'completed' ? form.finishedOn : '',
       tentative: form.tentative,
       fixed: form.fixed,
       status: form.status,
@@ -264,35 +270,37 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
           </p>
         </div>
 
-        <div className="grp">
-          <span className="grph">What actually happened</span>
-          {/* Your own record of the real dates. Nothing here is scored: the on-time figure still counts the day a
-              task was MARKED Completed, which Slate stamps for you along with the time. */}
-          <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
-            <label className="lbl">
-              Actually started
-              <input
-                className="fld"
-                type="date"
-                value={form.startedOn}
-                onChange={(event) => set('startedOn', event.target.value)}
-              />
-            </label>
-            <label className="lbl">
-              Actually finished
-              <input
-                className="fld"
-                type="date"
-                value={form.finishedOn}
-                onChange={(event) => set('finishedOn', event.target.value)}
-              />
-            </label>
+        {editing && form.status === 'completed' && (
+          <div className="grp">
+            <span className="grph">What actually happened</span>
+            <div className="grid grid-cols-2 gap-3 md:gap-[18px]">
+              <label className="lbl">
+                Actually started
+                <input
+                  className="fld"
+                  type="date"
+                  max={today}
+                  value={form.startedOn}
+                  onChange={(event) => set('startedOn', event.target.value)}
+                />
+              </label>
+              <label className="lbl">
+                Actually finished
+                <input
+                  className="fld"
+                  type="date"
+                  max={today}
+                  value={form.finishedOn}
+                  onChange={(event) => set('finishedOn', event.target.value)}
+                />
+              </label>
+            </div>
+            <p className="m-0 text-[13px] leading-[1.6] text-muted">
+              The finish date decides whether the task counts as on time or delayed against its fixed deadline. The
+              start date is optional.
+            </p>
           </div>
-          <p className="m-0 text-[13px] leading-[1.6] text-muted">
-            Both optional, and just your record of when the work really happened. Your on-time score still counts the
-            day you mark the task Completed, and Slate saves that moment with the time.
-          </p>
-        </div>
+        )}
 
         <div className="grp">
           <span className="grph">Repeat</span>
