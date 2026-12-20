@@ -75,7 +75,7 @@ export type Task = {
 export type NewTask = Omit<Task, 'id' | 'loggedHours' | 'completedOn' | 'submittedAt'> & { finishedOn: string }
 
 /** The fields the Edit task pop-up can change (everything the Add task form has, including the status). */
-export type TaskEdits = NewTask
+
 
 /**
  * What the EOD update form hands over. The date is the day the WORK was done, chosen on the form (today by default), so an

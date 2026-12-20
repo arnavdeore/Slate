@@ -3,6 +3,7 @@ import type { Mood } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
 import type { NewEodUpdate, Task, TaskStatus } from '../data/tasks'
 import { daysBetween, formatIso, weekdayOfIso } from '../lib/dates'
+import ErrorList from './ErrorList'
 import Modal from './Modal'
 import { SHEET_FOOTER } from './sheetFooter'
 import { STATUS_COLOUR } from './statusColours'
@@ -113,16 +114,7 @@ export default function EodModal({ today, tasks, initialTaskId, onClose, onSave 
       onClose={onClose}
     >
       <div className="flex flex-col gap-[18px]">
-        {errors.length > 0 && (
-          <div
-            role="alert"
-            className="flex flex-col gap-1.5 rounded-[18px] bg-red-pastel px-[18px] py-4 text-[13.5px] font-semibold leading-[1.5] text-red-dark"
-          >
-            {errors.map((message) => (
-              <span key={message}>{message}</span>
-            ))}
-          </div>
-        )}
+        <ErrorList errors={errors} />
 
         <div className="grp">
           <span className="grph">Which task is this about?</span>

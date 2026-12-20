@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Task } from '../data/tasks'
 import { daysBetween, formatIso, weekdayOfIso } from '../lib/dates'
 import { finishVerdict } from '../lib/taskStats'
+import ErrorList from './ErrorList'
 import Modal from './Modal'
 import { SHEET_FOOTER } from './sheetFooter'
 
@@ -60,16 +61,7 @@ export default function MarkDoneModal({ task, today, suggestedStart, onClose, on
       onClose={onClose}
     >
       <div className="flex flex-col gap-[18px]">
-        {errors.length > 0 && (
-          <div
-            role="alert"
-            className="flex flex-col gap-1.5 rounded-[18px] bg-red-pastel px-[18px] py-4 text-[13.5px] font-semibold leading-[1.5] text-red-dark"
-          >
-            {errors.map((message) => (
-              <span key={message}>{message}</span>
-            ))}
-          </div>
-        )}
+        <ErrorList errors={errors} />
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[18px] bg-[#F4F7FD] px-[18px] py-3.5">
           <span className="min-w-0 text-[15px] font-bold">{task.title}</span>

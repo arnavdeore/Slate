@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import LoadPanel from '../components/LoadPanel'
 import AddTaskModal from '../components/AddTaskModal'
 import EodLog from '../components/EodLog'
 import EodModal from '../components/EodModal'
@@ -12,7 +13,7 @@ import ViewTaskModal from '../components/ViewTaskModal'
 import { categoryNames } from '../data/dashboard'
 import type { CategoryKey } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
-import type { NewEodUpdate, NewTask, Task, TaskEdits, TaskStatus } from '../data/tasks'
+import type { NewEodUpdate, NewTask, Task, TaskStatus } from '../data/tasks'
 import { formatIso, todayIso } from '../lib/dates'
 import {
   completeTask,
@@ -27,6 +28,7 @@ import {
 } from '../lib/tasksApi'
 import { dueInWeekCount, finishVerdict, hoursLoggedOn, openTasks, overdueCount, tasksLoggedOn } from '../lib/taskStats'
 import { useTasksData } from '../lib/tasksDataContext'
+import { plural } from '../lib/format'
 
 export type CategoryFilter = CategoryKey | 'all'
 
@@ -34,10 +36,6 @@ const FILTERS: { key: CategoryFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   ...(Object.keys(categoryNames) as CategoryKey[]).map((key) => ({ key, label: categoryNames[key] })),
 ]
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
 
 /** The Tasks page. Layout from design/Tasks.dc.html. */
 export default function Tasks() {
@@ -99,38 +97,23 @@ export default function Tasks() {
   // Saves the changes made in the Edit task pop-up. Resolves to null on success, or a message the pop-up shows.
   async function saveEdit(form: NewTask): Promise<string | null> {
     if (!editing) return 'That task could not be found. Reload the page.'
-    const edits: TaskEdits = {
-      title: form.title,
-      category: form.category,
-      priority: form.priority,
-      start: form.start,
-      startedOn: form.startedOn,
-      finishedOn: form.finishedOn,
-      tentative: form.tentative,
-      fixed: form.fixed,
-      estimateHours: form.estimateHours,
-      notes: form.notes,
-      status: form.status,
-      repeat: form.repeat,
-      repeatDays: form.repeatDays,
-    }
     // The finish date typed in the pop-up decides on time or delayed. Without one, a finished task keeps its date and a
     // newly finished one gets today; any other status clears it.
     const completedOn =
-      edits.status !== 'completed'
+      form.status !== 'completed'
         ? ''
         : form.finishedOn || (editing.status === 'completed' ? editing.completedOn : today)
     try {
-      await updateTask(editing.id, edits, completedOn)
-      setTasks((all) => sortTasks(all.map((task) => (task.id === editing.id ? { ...task, ...edits, completedOn } : task))))
+      await updateTask(editing.id, form, completedOn)
+      setTasks((all) => sortTasks(all.map((task) => (task.id === editing.id ? { ...task, ...form, completedOn } : task))))
       setSelectedId(editing.id)
       setEditId('')
       // Setting a repeating task to Done here starts the next copy too, exactly as the card button does.
       const repeated =
-        edits.status === 'completed' && editing.status !== 'completed'
-          ? await addNextCopy({ ...editing, ...edits, completedOn })
+        form.status === 'completed' && editing.status !== 'completed'
+          ? await addNextCopy({ ...editing, ...form, completedOn })
           : ''
-      setToast(`Saved changes to "${edits.title}".${repeated}`)
+      setToast(`Saved changes to "${form.title}".${repeated}`)
       return null
     } catch (error) {
       return errorMessage(error)
@@ -183,8 +166,7 @@ export default function Tasks() {
     }
   }
 
-  // Saving an update logs the entry, then sets the status chosen and copies the text to the card note (Done stamps today's
-  // date). It reloads afterwards so hours and statuses come from the database. Resolves to null, or a message for the pop-up.
+  // Saving an update logs the entry, then sets the status chosen (Completed is dated the update's own day). It reloads afterwards so hours and statuses come from the database. Resolves to null, or a message for the pop-up.
   async function saveEod(update: NewEodUpdate): Promise<string | null> {
     const task = tasks.find((item) => item.id === update.taskId)
     if (!task) return 'That task could not be found. Reload the page.'
@@ -193,8 +175,8 @@ export default function Tasks() {
       // Create the next copy before reloading, so the reload brings it back with everything else. Only when this update
       // really finished the task: a 'history-only' update never changes the task's status.
       const repeated = result === 'saved' && update.statusAfter === 'completed' && task.status !== 'completed' ? await addNextCopy(task) : ''
-      const refreshFailed = await reload(true)
-      if (refreshFailed) setToast(refreshFailed)
+      // A failed refresh needs no toast: StaleBanner says so.
+      await reload(true)
       setSelectedId(task.id)
       setEodOpen(false)
       // Name the day when it is not today, so a catch-up entry shows which day it landed on.
@@ -214,22 +196,15 @@ export default function Tasks() {
 
   // The card moves at once and the save runs behind it. If the save fails, say so and reload the true state.
   async function moveTask(id: string, to: TaskStatus) {
-    const before = tasks.find((task) => task.id === id)
-    // Finishing a task asks when the work really started and finished first.
-    if (to === 'completed' && before && before.status !== 'completed') {
+    // Finishing a task asks when the work really started and finished first; the dialog does the saving.
+    if (to === 'completed') {
       setDoneId(id)
       return
     }
-    setTasks((all) =>
-      sortTasks(all.map((task) => (task.id === id ? { ...task, status: to, completedOn: to === 'completed' ? today : '' } : task))),
-    )
+    setTasks((all) => sortTasks(all.map((task) => (task.id === id ? { ...task, status: to, completedOn: '' } : task))))
     setSelectedId(id)
     try {
-      await setTaskStatus(id, to, today)
-      if (to === 'completed' && before && before.status !== 'completed') {
-        const repeated = await addNextCopy(before)
-        if (repeated) setToast(`Finished "${before.title}".${repeated}`)
-      }
+      await setTaskStatus(id, to)
     } catch (error) {
       setToast(errorMessage(error))
       void reload(true)
@@ -409,20 +384,7 @@ export default function Tasks() {
         })}
       </div>
 
-      {load === 'loading' && (
-        <div role="status" className="glass rounded-[30px] px-8 py-12 text-center text-sm font-semibold text-muted">
-          Loading your tasks…
-        </div>
-      )}
-
-      {load === 'error' && (
-        <div role="alert" className="glass flex flex-col items-center gap-4 rounded-[30px] px-8 py-12 text-center">
-          <p className="m-0 max-w-[44ch] text-sm font-semibold leading-[1.6] text-red-dark">{loadError}</p>
-          <button type="button" className="pillbtn dark h-11 px-6 text-sm" onClick={() => void reload(false)}>
-            Try again
-          </button>
-        </div>
-      )}
+      <LoadPanel load={load} label="Loading your tasks…" error={loadError} onRetry={() => void reload(false)} />
 
       {load === 'ready' && tasks.length === 0 && (
         <div className="glass flex flex-col items-center gap-3 rounded-[30px] px-8 py-12 text-center">

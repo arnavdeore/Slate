@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { CalendarDeadline } from '../data/dashboard'
 import { bankSaturdayWhich, festivalName, festivalsInMonth, holidayName, holidaysInMonth, isBankSaturday } from '../lib/holidays.js'
 import { thoughtLib } from '../lib/thoughtLib'
+import { mondayIndex, todayIso } from '../lib/dates'
+import { plural } from '../lib/format'
 
 const MONTH_NAMES = [
   'January',
@@ -19,19 +21,10 @@ const MONTH_NAMES = [
 ]
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** "2026-10-07" from a year, a month index (0 = January) and a day. */
-function isoDate(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-}
-
 /** Hindu calendar line for a day, read at about sunrise (6 am), like a printed panchang: "Shukla Dashami, Ashvina". */
 function tithiLine(year: number, monthIndex: number, day: number): string {
   const p = thoughtLib.panchang(new Date(year, monthIndex, day, 6, 0).getTime())
   return `${p.tithi}, ${p.month}`
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
 }
 
 const iconProps = {
@@ -55,7 +48,7 @@ export default function MonthCalendar({ deadlines }: { deadlines: CalendarDeadli
   const [monthOffset, setMonthOffset] = useState(0)
   const [selected, setSelected] = useState('') // ISO date of the clicked day, or ''
 
-  const todayKey = isoDate(now.getFullYear(), now.getMonth(), now.getDate())
+  const todayKey = todayIso(now)
   const first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1)
   const year = first.getFullYear()
   const month = first.getMonth()
@@ -67,7 +60,7 @@ export default function MonthCalendar({ deadlines }: { deadlines: CalendarDeadli
   let tentativeCount = 0
   const cells = Array.from({ length: daysInMonth }, (_, index) => {
     const day = index + 1
-    const key = isoDate(year, month, day)
+    const key = todayIso(new Date(year, month, day))
     const fixed = deadlines.filter((item) => item.fixed === key)
     const tentative = deadlines.filter((item) => item.tentative === key)
     fixedCount += fixed.length
@@ -83,7 +76,7 @@ export default function MonthCalendar({ deadlines }: { deadlines: CalendarDeadli
     return {
       day,
       key,
-      column: ((new Date(year, month, day).getDay() + 6) % 7) + 1,
+      column: mondayIndex(new Date(year, month, day)) + 1,
       className: `day ${kind}${isToday ? 'today ' : ''}${isSelected ? 'sel' : ''}`,
       isSelected,
       hasHoliday: Boolean(holiday),
@@ -102,7 +95,7 @@ export default function MonthCalendar({ deadlines }: { deadlines: CalendarDeadli
   })
 
   let note: string
-  const selectedDay = selected.startsWith(isoDate(year, month, 1).slice(0, 7)) ? Number(selected.slice(8)) : 0
+  const selectedDay = selected.startsWith(todayIso(new Date(year, month, 1)).slice(0, 7)) ? Number(selected.slice(8)) : 0
   if (selectedDay) {
     const items = deadlines.filter((item) => item.fixed === selected || item.tentative === selected)
     const holiday = holidayName(selected)

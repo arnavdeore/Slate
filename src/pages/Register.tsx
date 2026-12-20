@@ -60,7 +60,7 @@ export default function Register() {
   }
 
   return (
-    <div className="box-border flex min-h-screen items-center justify-center bg-[linear-gradient(150deg,#D3E3F8_0%,#E2E1F6_52%,#DDEEEA_100%)] p-6 font-sans text-ink">
+    <div className="box-border flex min-h-[var(--app-min-h)] items-center justify-center bg-[linear-gradient(150deg,#D3E3F8_0%,#E2E1F6_52%,#DDEEEA_100%)] p-6 font-sans text-ink">
       <form
         onSubmit={submit}
         noValidate

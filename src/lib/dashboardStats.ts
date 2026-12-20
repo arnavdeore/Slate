@@ -1,20 +1,13 @@
 import type { CalendarDeadline, DeadlineRow, LatestUpdate, StatTileData } from '../data/dashboard'
 import type { EodUpdate, Task } from '../data/tasks'
 import { daysBetween, formatIso, weekdayOfIso } from './dates'
-import { dueInWeekCount, openTasks, overdueCount } from './taskStats'
+import { dueInWeekCount, finishedIn, metFixed, openTasks, overdueCount } from './taskStats'
+import { plural, round1 } from './format'
 
 /*
  * Everything the Dashboard shows is worked out here from the user's tasks and EOD updates (nothing is stored separately).
  * `today` is an ISO date (YYYY-MM-DD) from the device. All of this is plain maths, so it can be tested on its own in Phase 4.
  */
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
-
-function hours(value: number): number {
-  return Math.round(value * 10) / 10
-}
 
 /** The four tiles at the top. "This month" means the calendar month that `today` is in. */
 export function statTiles(tasks: Task[], today: string, targetPercent: number): StatTileData[] {
@@ -24,10 +17,9 @@ export function statTiles(tasks: Task[], today: string, targetPercent: number): 
   const previousKey = `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}`
   const previousName = previous.toLocaleString('en-GB', { month: 'long' })
 
-  const doneIn = (key: string) => tasks.filter((task) => task.status === 'completed' && task.completedOn.startsWith(key))
-  const doneNow = doneIn(thisKey)
-  const donePrevious = doneIn(previousKey)
-  const onTime = doneNow.filter((task) => task.completedOn <= task.fixed).length
+  const doneNow = finishedIn(tasks, thisKey)
+  const donePrevious = finishedIn(tasks, previousKey)
+  const onTime = doneNow.filter(metFixed).length
 
   const diff = doneNow.length - donePrevious.length
   const doneSub =
@@ -129,6 +121,6 @@ export function latestUpdates(log: EodUpdate[], today: string, limit = 3): Lates
         : gap === 1
           ? `Yesterday, ${formatIso(entry.date)}`
           : `${weekdayOfIso(entry.date)} ${formatIso(entry.date)}`
-    return { id: entry.id, title: entry.title, hours: `${hours(entry.hours)}h`, mood: entry.mood, comment: entry.comment, when }
+    return { id: entry.id, title: entry.title, hours: `${round1(entry.hours)}h`, mood: entry.mood, comment: entry.comment, when }
   })
 }

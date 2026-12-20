@@ -1,7 +1,7 @@
 import { categoryNames } from '../data/dashboard'
 import type { CategoryKey, Mood } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
-import type { EodUpdate, NewEodUpdate, NewTask, Priority, RepeatRule, Task, TaskEdits, TaskStatus } from '../data/tasks'
+import type { EodUpdate, NewEodUpdate, NewTask, Priority, RepeatRule, Task, TaskStatus } from '../data/tasks'
 import { daysBetween } from './dates'
 import { addDays, nextDueAfter } from './repeat'
 import { supabase } from './supabase'
@@ -138,6 +138,32 @@ function repeatColumns(task: { repeat: RepeatRule | ''; repeatDays: number[] }) 
   }
 }
 
+/** The form's fields as database columns, shared by add and edit so a new column is added once. */
+function toColumns(task: NewTask) {
+  return {
+    title: task.title,
+    category: task.category,
+    priority: task.priority,
+    status: task.status,
+    start_date: task.start || null,
+    started_on: task.startedOn || null,
+    tentative_date: task.tentative || null,
+    fixed_date: task.fixed,
+    estimate_hours: task.estimateHours,
+    notes: task.notes,
+    ...repeatColumns(task),
+  }
+}
+
+const NOT_FOUND = 'That task could not be found. Reload the page.'
+
+async function updateRow(id: string, patch: Record<string, unknown>): Promise<void> {
+  const { data, error } = await supabase.from('tasks').update(patch).eq('id', id).select('id')
+  if (error) throw failure(error)
+  // Row Level Security answers "0 rows" (not an error) when a row is not yours or no longer exists.
+  if (!data || data.length === 0) throw new Error(NOT_FOUND)
+}
+
 /** Open tasks by fixed date (most urgent first); finished tasks after them, newest first. Same order as a reload gives. */
 export function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
@@ -192,20 +218,7 @@ export async function loadTasksAndLog(): Promise<{ tasks: Task[]; log: EodUpdate
 export async function insertTask(newTask: NewTask, today: string): Promise<Task> {
   const { data, error } = await supabase
     .from('tasks')
-    .insert({
-      title: newTask.title,
-      category: newTask.category,
-      priority: newTask.priority,
-      status: newTask.status,
-      start_date: newTask.start || null,
-      started_on: newTask.startedOn || null,
-      tentative_date: newTask.tentative || null,
-      fixed_date: newTask.fixed,
-      estimate_hours: newTask.estimateHours,
-      completed_on: newTask.status === 'completed' ? newTask.finishedOn || today : null,
-      notes: newTask.notes,
-      ...repeatColumns(newTask),
-    })
+    .insert({ ...toColumns(newTask), completed_on: newTask.status === 'completed' ? newTask.finishedOn || today : null })
     .select()
     .single()
   if (error) throw failure(error)
@@ -213,35 +226,16 @@ export async function insertTask(newTask: NewTask, today: string): Promise<Task>
 }
 
 /**
- * Changes a task's details and status. `completedOn` is the date the task was finished, or '' when the new status is not Done
- * (the database requires a completed date exactly when the status is Done).
+ * Changes a task's details and status. `completedOn` is the date the task was finished, or '' when the new status is not
+ * Completed (the database requires a completed date exactly when the status is Completed).
  */
-export async function updateTask(id: string, edits: TaskEdits, completedOn: string): Promise<void> {
-  const { data, error } = await supabase
-    .from('tasks')
-    .update({
-      status: edits.status,
-      completed_on: completedOn || null,
-      title: edits.title,
-      category: edits.category,
-      priority: edits.priority,
-      start_date: edits.start || null,
-      started_on: edits.startedOn || null,
-      tentative_date: edits.tentative || null,
-      fixed_date: edits.fixed,
-      estimate_hours: edits.estimateHours,
-      notes: edits.notes,
-      ...repeatColumns(edits),
-    })
-    .eq('id', id)
-    .select('id')
-  if (error) throw failure(error)
-  if (!data || data.length === 0) throw new Error('That task could not be found. Reload the page.')
+export async function updateTask(id: string, edits: NewTask, completedOn: string): Promise<void> {
+  await updateRow(id, { ...toColumns(edits), completed_on: completedOn || null })
 }
 
 /**
  * Creates the next copy of a repeating task, due after `markedOn` so a late finish never makes an overdue copy.
- * The new copy starts at To do with no hours and no EOD updates; the gap between the tentative and fixed dates is kept.
+ * The new copy starts at Pending with no hours and no EOD updates; the gap between the tentative and fixed dates is kept.
  * Resolves to null when the task does not repeat (or the rule cannot give a date), so the caller can always call it.
  */
 export async function repeatTask(task: Task, markedOn: string): Promise<Task | null> {
@@ -274,19 +268,12 @@ export async function repeatTask(task: Task, markedOn: string): Promise<Task | n
 export async function deleteTask(id: string): Promise<void> {
   const { data, error } = await supabase.from('tasks').delete().eq('id', id).select('id')
   if (error) throw failure(error)
-  if (!data || data.length === 0) throw new Error('That task could not be found. Reload the page.')
+  if (!data || data.length === 0) throw new Error(NOT_FOUND)
 }
 
-/** Moves a task to another status. Done stamps today's date as completed; any other status clears it. */
-export async function setTaskStatus(id: string, status: TaskStatus, today: string): Promise<void> {
-  const { data, error } = await supabase
-    .from('tasks')
-    .update({ status, completed_on: status === 'completed' ? today : null })
-    .eq('id', id)
-    .select('id')
-  if (error) throw failure(error)
-  // Row Level Security answers "0 rows" (not an error) when a row is not yours or no longer exists.
-  if (!data || data.length === 0) throw new Error('That task could not be found. Reload the page.')
+/** Moves a task to a status that is not Completed (finishing goes through `completeTask`), clearing any finish date. */
+export async function setTaskStatus(id: string, status: Exclude<TaskStatus, 'completed'>): Promise<void> {
+  await updateRow(id, { status, completed_on: null })
 }
 
 /**
@@ -297,13 +284,7 @@ export async function setTaskStatus(id: string, status: TaskStatus, today: strin
  * The real moment of pressing is stamped separately by a database trigger (`tasks.submitted_at`), so it is never lost.
  */
 export async function completeTask(id: string, dates: { startedOn: string; finishedOn: string }): Promise<void> {
-  const { data, error } = await supabase
-    .from('tasks')
-    .update({ status: 'completed', completed_on: dates.finishedOn, started_on: dates.startedOn || null })
-    .eq('id', id)
-    .select('id')
-  if (error) throw failure(error)
-  if (!data || data.length === 0) throw new Error('That task could not be found. Reload the page.')
+  await updateRow(id, { status: 'completed', completed_on: dates.finishedOn, started_on: dates.startedOn || null })
 }
 
 /**

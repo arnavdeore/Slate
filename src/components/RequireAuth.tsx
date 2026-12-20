@@ -15,7 +15,7 @@ export default function RequireAuth() {
     return (
       <div
         role="status"
-        className="flex min-h-screen items-center justify-center bg-[linear-gradient(150deg,#D3E3F8_0%,#E2E1F6_52%,#DDEEEA_100%)] font-sans text-sm font-semibold text-muted"
+        className="flex min-h-[var(--app-min-h)] items-center justify-center bg-[linear-gradient(150deg,#D3E3F8_0%,#E2E1F6_52%,#DDEEEA_100%)] font-sans text-sm font-semibold text-muted"
       >
         Loading…
       </div>

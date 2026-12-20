@@ -1,6 +1,7 @@
 import { useProfile } from '../lib/profileContext'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import LoadPanel from '../components/LoadPanel'
 import CategoryTable from '../components/CategoryTable'
 import DeadlineScorecard from '../components/DeadlineScorecard'
 import HealthCheck from '../components/HealthCheck'
@@ -83,20 +84,7 @@ export default function Performance() {
         </div>
       </div>
 
-      {load === 'loading' && (
-        <div role="status" className="glass rounded-[30px] px-8 py-12 text-center text-sm font-semibold text-muted">
-          Loading your performance…
-        </div>
-      )}
-
-      {load === 'error' && (
-        <div role="alert" className="glass flex flex-col items-center gap-4 rounded-[30px] px-8 py-12 text-center">
-          <p className="m-0 max-w-[44ch] text-sm font-semibold leading-[1.6] text-red-dark">{loadError}</p>
-          <button type="button" className="pillbtn dark h-11 px-6 text-sm" onClick={() => void reload(false)}>
-            Try again
-          </button>
-        </div>
-      )}
+      <LoadPanel load={load} label="Loading your performance…" error={loadError} onRetry={() => void reload(false)} />
 
       {load === 'ready' && summary.done === 0 && (
         <div className="glass flex flex-col items-center gap-3 rounded-[30px] px-8 py-12 text-center">

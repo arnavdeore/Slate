@@ -1,27 +1,9 @@
 import { Link } from 'react-router-dom'
 import { categoryNames } from '../data/dashboard'
-import type { CategoryKey } from '../data/dashboard'
-import type { Priority, Task } from '../data/tasks'
+import type { Task } from '../data/tasks'
 import { formatIso } from '../lib/dates'
-
-// Full class names are written out so Tailwind can see them (it cannot find names built from pieces).
-const CARD_COLOUR: Record<CategoryKey, { card: string; chip: string }> = {
-  dev: { card: 'bg-blue-card', chip: 'text-blue-dark' },
-  clean: { card: 'bg-green-card', chip: 'text-green-dark' },
-  mgmt: { card: 'bg-lavender-card', chip: 'text-lavender-dark' },
-  bi: { card: 'bg-amber-card', chip: 'text-amber-dark' },
-}
-
-const PRIORITY_LABEL: Record<Priority, string> = {
-  high: 'High priority',
-  medium: 'Medium priority',
-  low: 'Low priority',
-}
-
-/** 1.5 -> "1.5", 3 -> "3", 4.499999 -> "4.5" */
-function hours(value: number): string {
-  return String(Math.round(value * 10) / 10)
-}
+import { round1 } from '../lib/format'
+import { CATEGORY_STYLE, PRIORITY_STYLE } from './categoryStyles'
 
 type TodayTasksProps = {
   /** Up to three open tasks to work on now (chosen by `todayFocus` in dashboardStats.ts). */
@@ -59,7 +41,7 @@ export default function TodayTasks({ tasks }: TodayTasksProps) {
           {/* At most three tasks reach here, so three columns is the natural shape: one card takes a third of the
               row instead of stretching across it, and two or three fill it. */}
           {tasks.map((task) => {
-            const colour = CARD_COLOUR[task.category]
+            const colour = CATEGORY_STYLE[task.category]
             const percent =
               task.estimateHours === 0 ? 0 : Math.min(100, Math.round((task.loggedHours / task.estimateHours) * 100))
             return (
@@ -69,11 +51,11 @@ export default function TodayTasks({ tasks }: TodayTasksProps) {
                 className={`box-border flex min-h-[150px] flex-col gap-3 rounded-[26px] p-4 text-ink no-underline transition duration-200 hover:-translate-y-[3px] hover:text-ink ${colour.card}`}
               >
                 <span className="self-start rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#2E384D]">
-                  {PRIORITY_LABEL[task.priority]}
+                  {PRIORITY_STYLE[task.priority].label}
                 </span>
                 <span className="text-xl font-semibold leading-[1.25] tracking-[-0.01em]">{task.title}</span>
                 <div className="flex flex-wrap gap-1.5">
-                  <span className={`rounded-full bg-white px-2.5 py-[3px] text-[11px] font-bold ${colour.chip}`}>
+                  <span className={`rounded-full bg-white px-2.5 py-[3px] text-[11px] font-bold ${colour.text}`}>
                     {categoryNames[task.category]}
                   </span>
                   {task.tentative && (
@@ -90,7 +72,7 @@ export default function TodayTasks({ tasks }: TodayTasksProps) {
                     <div className="h-full rounded-full bg-navy" style={{ width: `${percent}%` }} />
                   </div>
                   <span className="text-xs font-bold text-[#2E384D]">
-                    {hours(task.loggedHours)}/{hours(task.estimateHours)}h
+                    {round1(task.loggedHours)}/{round1(task.estimateHours)}h
                   </span>
                 </div>
               </Link>
@@ -102,12 +84,12 @@ export default function TodayTasks({ tasks }: TodayTasksProps) {
       {tasks.length > 0 && (
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-[18px] gap-y-2.5 rounded-[22px] bg-[#F4F7FD] px-[18px] py-3.5">
           <span className="text-[13px] font-bold text-[#2E384D]">
-            {hours(logged)}h logged of {hours(planned)}h estimated on these tasks
+            {round1(logged)}h logged of {round1(planned)}h estimated on these tasks
           </span>
           <div className="h-2 min-w-[120px] flex-[1_1_160px] overflow-hidden rounded-full bg-[#E3E9F4]">
             <div className="h-full rounded-full bg-navy" style={{ width: `${focusPercent}%` }} />
           </div>
-          <span className="text-[12.5px] text-muted">{hours(Math.max(0, planned - logged))}h still to put in</span>
+          <span className="text-[12.5px] text-muted">{round1(Math.max(0, planned - logged))}h still to put in</span>
         </div>
       )}
     </section>

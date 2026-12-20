@@ -5,6 +5,7 @@ import { repeatOrder, statusNames, weekdayPicks } from '../data/tasks'
 import type { NewTask, Priority, RepeatRule, Task, TaskStatus } from '../data/tasks'
 import { formatIso, weekdayOfIso } from '../lib/dates'
 import { nextDueAfter, repeatLabel } from '../lib/repeat'
+import ErrorList from './ErrorList'
 import Modal from './Modal'
 import { SHEET_FOOTER } from './sheetFooter'
 
@@ -168,22 +169,13 @@ export default function AddTaskModal({ onClose, onAdd, editing, onDelete, update
       title={editing ? 'Edit task' : 'Add task'}
       subtitle={
         editing
-          ? 'Fix a title, a date or an estimate, or change the status (for example, set a task on hold to Waiting).'
+          ? 'Fix a title, a date or an estimate, or change the status (for example, set a task on hold to UAT).'
           : 'Set a tentative target and a fixed commitment. The fixed date drives your on-time score.'
       }
       onClose={onClose}
     >
       <div className="flex flex-col gap-[18px]">
-        {errors.length > 0 && (
-          <div
-            role="alert"
-            className="flex flex-col gap-1.5 rounded-[18px] bg-red-pastel px-[18px] py-4 text-[13.5px] font-semibold leading-[1.5] text-red-dark"
-          >
-            {errors.map((message) => (
-              <span key={message}>{message}</span>
-            ))}
-          </div>
-        )}
+        <ErrorList errors={errors} />
 
         <div className="grp">
           <span className="grph">The task</span>

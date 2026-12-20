@@ -2,7 +2,10 @@ import { categoryNames } from '../data/dashboard'
 import type { CategoryKey } from '../data/dashboard'
 import type { CategoryPerformance, LateTask, MonthStats, Period, WeekStats } from '../data/performance'
 import type { Task } from '../data/tasks'
-import { daysBetween, formatIso, mondayIndex, todayIso } from './dates'
+import { formatIso, mondayIndex } from './dates'
+import { addDays } from './repeat'
+import { daysLate, finishedIn, metFixed, metTentative } from './taskStats'
+import { plural, round1 } from './format'
 
 /*
  * Everything the Performance page shows is worked out here from the user's tasks (whose `loggedHours` already add up their EOD
@@ -20,30 +23,19 @@ const ESTIMATE_TOLERANCE = 0.1
 const WEEKS_SHOWN = 10
 
 const pad = (value: number) => String(value).padStart(2, '0')
-const round1 = (value: number) => Math.round(value * 10) / 10
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
-
 function comparable(task: Task): boolean {
   return task.estimateHours > 0 && task.loggedHours > 0
 }
 
-/** Tasks marked Done in the month with this key ("2026-10"). */
-function finishedIn(tasks: Task[], monthKey: string): Task[] {
-  return tasks.filter((task) => task.status === 'completed' && task.completedOn.startsWith(monthKey))
-}
-
 function monthStats(finished: Task[], name: string): MonthStats {
-  const late = finished.filter((task) => task.completedOn > task.fixed)
+  const late = finished.filter((task) => !metFixed(task))
   const timed = finished.filter(comparable)
   return {
     month: name,
     done: finished.length,
     onTime: finished.length - late.length,
-    tentativeHit: finished.filter((task) => task.completedOn <= (task.tentative || task.fixed)).length,
-    lateDays: late.reduce((sum, task) => sum + daysBetween(task.fixed, task.completedOn), 0),
+    tentativeHit: finished.filter(metTentative).length,
+    lateDays: late.reduce((sum, task) => sum + daysLate(task), 0),
     estimated: timed.length,
     plannedHours: round1(timed.reduce((sum, task) => sum + task.estimateHours, 0)),
     loggedHours: round1(timed.reduce((sum, task) => sum + task.loggedHours, 0)),
@@ -70,11 +62,6 @@ export function buildMonthlyStats(tasks: Task[], today: string): { year: number;
     months.push(monthStats(finishedIn(tasks, `${year}-${pad(month + 1)}`), MONTH_NAMES[month]))
   }
   return { year, months }
-}
-
-function addDays(iso: string, days: number): string {
-  const [year, month, day] = iso.split('-').map(Number)
-  return todayIso(new Date(year, month - 1, day + days))
 }
 
 function mondayOf(iso: string): string {
@@ -119,7 +106,7 @@ export function buildCategoryPerformance(tasks: Task[], today: string): Category
     return {
       category,
       done: mine.length,
-      onTime: mine.filter((task) => task.completedOn <= task.fixed).length,
+      onTime: mine.filter(metFixed).length,
       plannedHours: round1(timed.reduce((sum, task) => sum + task.estimateHours, 0)),
       actualHours: round1(timed.reduce((sum, task) => sum + task.loggedHours, 0)),
     }
@@ -129,13 +116,13 @@ export function buildCategoryPerformance(tasks: Task[], today: string): Category
 /** Tasks that were finished after their fixed date, on or after the period start, newest first. A history, not a to-do list. */
 export function buildLateTasks(tasks: Task[], periodStart: string): LateTask[] {
   return tasks
-    .filter((task) => task.status === 'completed' && task.completedOn > task.fixed && task.completedOn >= periodStart)
+    .filter((task) => task.status === 'completed' && !metFixed(task) && task.completedOn >= periodStart)
     .sort((a, b) => b.completedOn.localeCompare(a.completedOn) || a.title.localeCompare(b.title))
     .map((task) => ({
       id: task.id,
       title: task.title,
       category: task.category,
       fixed: formatIso(task.fixed),
-      tag: `Done ${plural(daysBetween(task.fixed, task.completedOn), 'day', 'days')} late`,
+      tag: `Done ${plural(daysLate(task), 'day', 'days')} late`,
     }))
 }

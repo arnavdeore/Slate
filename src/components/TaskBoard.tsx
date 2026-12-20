@@ -1,6 +1,7 @@
 import { statusNames } from '../data/tasks'
 import type { Task, TaskStatus } from '../data/tasks'
 import TaskCard from './TaskCard'
+import { round1 } from '../lib/format'
 
 const COLUMNS: { status: TaskStatus; dot: string }[] = [
   { status: 'pending', dot: 'bg-[#8A94A8]' },
@@ -47,7 +48,7 @@ export default function TaskBoard({
           column.status === 'completed'
             ? cards.reduce((sum, task) => sum + task.loggedHours, 0)
             : cards.reduce((sum, task) => sum + Math.max(0, task.estimateHours - task.loggedHours), 0)
-        const hoursText = `${Math.round(hours * 10) / 10}h ${column.status === 'completed' ? 'logged' : 'still to do'}`
+        const hoursText = `${round1(hours)}h ${column.status === 'completed' ? 'logged' : 'still to do'}`
         return (
           <section
             key={column.status}

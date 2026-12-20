@@ -1,30 +1,13 @@
 import { categoryNames } from '../data/dashboard'
-import type { CategoryKey } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
-import type { EodUpdate, Priority, Task } from '../data/tasks'
+import type { EodUpdate, Task } from '../data/tasks'
 import { daysBetween, formatIso, formatStamp, weekdayOfIso } from '../lib/dates'
 import { MOOD_COLOUR } from './moodColours'
+import { CATEGORY_STYLE, PRIORITY_STYLE } from './categoryStyles'
 import Modal from './Modal'
 import { SHEET_FOOTER } from './sheetFooter'
 import { STATUS_COLOUR } from './statusColours'
-
-// Full class names are written out so Tailwind can see them.
-const CATEGORY_TEXT: Record<CategoryKey, { dot: string; text: string; bar: string }> = {
-  dev: { dot: 'bg-blue', text: 'text-blue-dark', bar: 'bg-blue' },
-  clean: { dot: 'bg-green', text: 'text-green-dark', bar: 'bg-green' },
-  mgmt: { dot: 'bg-lavender', text: 'text-lavender-dark', bar: 'bg-lavender' },
-  bi: { dot: 'bg-amber', text: 'text-amber-dark', bar: 'bg-amber' },
-}
-
-const PRIORITY_STYLE: Record<Priority, { label: string; colour: string }> = {
-  high: { label: 'High priority', colour: 'bg-red-pastel text-red-dark' },
-  medium: { label: 'Medium priority', colour: 'bg-[#EEF2FB] text-[#3A455C]' },
-  low: { label: 'Low priority', colour: 'bg-[#F2F5F9] text-muted' },
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
+import { plural } from '../lib/format'
 
 /** One line under the fixed date: how it ended, or how close it is. */
 function fixedNote(task: Task, today: string): string {
@@ -53,7 +36,7 @@ type ViewTaskModalProps = {
 
 /** A read-only pop-up with everything about one task: dates, hours, the full notes and its EOD updates. */
 export default function ViewTaskModal({ task, updates, today, onClose, onEdit, onLog }: ViewTaskModalProps) {
-  const category = CATEGORY_TEXT[task.category]
+  const category = CATEGORY_STYLE[task.category]
   const priority = PRIORITY_STYLE[task.priority]
   const finished = task.status === 'completed'
   const percent = task.estimateHours ? Math.min(100, Math.round((task.loggedHours / task.estimateHours) * 100)) : 0
@@ -65,7 +48,7 @@ export default function ViewTaskModal({ task, updates, today, onClose, onEdit, o
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`flex items-center gap-1.5 text-[13px] font-bold ${category.text}`}>
-              <span className={`h-2 w-2 rounded-full ${category.dot}`} />
+              <span className={`h-2 w-2 rounded-full ${category.fill}`} />
               {categoryNames[task.category]}
             </span>
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${priority.colour}`}>{priority.label}</span>
@@ -107,7 +90,7 @@ export default function ViewTaskModal({ task, updates, today, onClose, onEdit, o
             </span>
             {task.estimateHours > 0 && (
               <div className="h-2 overflow-hidden rounded-full bg-white">
-                <div className={`h-full rounded-full ${over ? 'bg-amber' : category.bar}`} style={{ width: `${percent}%` }} />
+                <div className={`h-full rounded-full ${over ? 'bg-amber' : category.fill}`} style={{ width: `${percent}%` }} />
               </div>
             )}
             <span className="text-xs text-muted">

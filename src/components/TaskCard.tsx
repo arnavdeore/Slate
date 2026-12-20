@@ -1,21 +1,8 @@
 import { categoryNames } from '../data/dashboard'
-import type { CategoryKey } from '../data/dashboard'
-import type { Priority, Task, TaskStatus } from '../data/tasks'
+import type { Task, TaskStatus } from '../data/tasks'
 import { daysBetween, formatIso } from '../lib/dates'
-
-// Full class names are written out so Tailwind can see them.
-const CATEGORY_STYLE: Record<CategoryKey, { stripe: string; dot: string; bar: string; text: string }> = {
-  dev: { stripe: 'border-l-blue', dot: 'bg-blue', bar: 'bg-blue', text: 'text-blue-dark' },
-  clean: { stripe: 'border-l-green', dot: 'bg-green', bar: 'bg-green', text: 'text-green-dark' },
-  mgmt: { stripe: 'border-l-lavender', dot: 'bg-lavender', bar: 'bg-lavender', text: 'text-lavender-dark' },
-  bi: { stripe: 'border-l-amber', dot: 'bg-amber', bar: 'bg-amber', text: 'text-amber-dark' },
-}
-
-const PRIORITY_STYLE: Record<Priority, { label: string; colour: string }> = {
-  high: { label: 'High priority', colour: 'bg-red-pastel text-red-dark' },
-  medium: { label: 'Medium priority', colour: 'bg-[#EEF2FB] text-[#3A455C]' },
-  low: { label: 'Low priority', colour: 'bg-[#F2F5F9] text-muted' },
-}
+import { plural } from '../lib/format'
+import { CATEGORY_STYLE, PRIORITY_STYLE } from './categoryStyles'
 
 /** What the dark button does, and where the card goes when it is pressed. */
 const MOVE: Record<TaskStatus, { to: TaskStatus; label: string }> = {
@@ -23,10 +10,6 @@ const MOVE: Record<TaskStatus, { to: TaskStatus; label: string }> = {
   progress: { to: 'completed', label: 'Mark done' },
   uat: { to: 'progress', label: 'Resume' },
   completed: { to: 'progress', label: 'Reopen' },
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
 }
 
 type BadgeIcon = 'clock' | 'alert' | 'check'
@@ -94,7 +77,7 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
     >
       <div className="flex items-center justify-between gap-2">
         <span className={`flex min-w-0 items-center gap-1.5 text-xs font-bold ${category.text}`}>
-          <span className={`h-[7px] w-[7px] flex-none rounded-full ${category.dot}`} />
+          <span className={`h-[7px] w-[7px] flex-none rounded-full ${category.fill}`} />
           <span className="overflow-hidden text-ellipsis whitespace-nowrap">{categoryNames[task.category]}</span>
         </span>
         <span className="flex flex-none items-center gap-1.5">
@@ -140,7 +123,7 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
         <span className="dchip fixc">Fixed {formatIso(task.fixed)}</span>
       </div>
 
-      {/* Waiting cards show the note as a callout (it says what they are waiting for); other open cards show one line. */}
+      {/* UAT cards show the note as a callout (it says what they are waiting for); other open cards show one line. */}
       {task.notes && task.status === 'uat' && (
         <p className="m-0 flex items-start gap-1.5 rounded-xl bg-white/70 px-2.5 py-1.5 text-xs leading-[1.5] text-lavender-dark">
           <svg aria-hidden="true" className="mt-[3px] flex-none" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
@@ -190,10 +173,10 @@ export default function TaskCard({ task, today, selected, onMove, onLog, onEdit,
         )}
       </div>
 
-      {/* To do cards have nothing logged yet, so they skip the bar. */}
+      {/* Pending cards have nothing logged yet, so they skip the bar. */}
       {(task.status === 'progress' || task.status === 'uat') && (
         <div className="h-2 overflow-hidden rounded-full bg-white/80">
-          <div className={`h-full rounded-full ${category.bar}`} style={{ width: `${percent}%` }} />
+          <div className={`h-full rounded-full ${category.fill}`} style={{ width: `${percent}%` }} />
         </div>
       )}
 

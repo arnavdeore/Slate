@@ -2,14 +2,8 @@ import { categoryNames } from '../data/dashboard'
 import type { CategoryKey } from '../data/dashboard'
 import type { CategoryPerformance } from '../data/performance'
 import { hoursVariancePercent } from '../lib/performanceStats'
-
-// Full class names are written out so Tailwind can see them.
-const CHIP: Record<CategoryKey, string> = {
-  dev: 'bg-blue-pastel text-blue-dark',
-  clean: 'bg-green-pastel text-green-dark',
-  mgmt: 'bg-lavender-pastel text-lavender-dark',
-  bi: 'bg-amber-pastel text-amber-dark',
-}
+import { round1 } from '../lib/format'
+import { CATEGORY_STYLE } from './categoryStyles'
 
 const COLUMNS = 'minmax(150px,1.6fr) 70px 90px minmax(170px,1.6fr)'
 
@@ -30,8 +24,8 @@ type CategoryTableProps = {
 
 /** "By category (this month)": done, on-time rate and planned vs actual hours per category. Layout from design/Performance.dc.html. */
 export default function CategoryTable({ rows, selected, onSelect }: CategoryTableProps) {
-  const planned = Math.round(rows.reduce((sum, row) => sum + row.plannedHours, 0) * 10) / 10
-  const actual = Math.round(rows.reduce((sum, row) => sum + row.actualHours, 0) * 10) / 10
+  const planned = round1(rows.reduce((sum, row) => sum + row.plannedHours, 0))
+  const actual = round1(rows.reduce((sum, row) => sum + row.actualHours, 0))
 
   return (
     <section className="glass box-border flex min-w-0 flex-[3_1_520px] flex-col gap-3 rounded-[34px] px-6 py-[22px]">
@@ -67,7 +61,7 @@ export default function CategoryTable({ rows, selected, onSelect }: CategoryTabl
                 onClick={() => onSelect(on ? null : row.category)}
               >
                 <span>
-                  <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${CHIP[row.category]}`}>
+                  <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${CATEGORY_STYLE[row.category].chip}`}>
                     {categoryNames[row.category]}
                   </span>
                 </span>

@@ -1,5 +1,6 @@
 import type { EodUpdate, Task } from '../data/tasks'
 import { daysBetween } from './dates'
+import { plural, round1 } from './format'
 
 /** Tasks that are not done yet. */
 export function openTasks(tasks: Task[]): Task[] {
@@ -19,10 +20,32 @@ export function dueInWeekCount(tasks: Task[], today: string): number {
   }).length
 }
 
+/** Tasks marked Completed in the month with this key ("2026-10"). */
+export function finishedIn(tasks: Task[], monthKey: string): Task[] {
+  return tasks.filter((task) => task.status === 'completed' && task.completedOn.startsWith(monthKey))
+}
+
+// The scoring rules for a FINISHED task. Dashboard, Performance and Reports all use these, so they cannot disagree.
+
+/** On time: finished on or before its fixed date. */
+export function metFixed(task: Task): boolean {
+  return task.completedOn <= task.fixed
+}
+
+/** Tentative hit: finished on or before its tentative date, or its fixed date when it has none. */
+export function metTentative(task: Task): boolean {
+  return task.completedOn <= (task.tentative || task.fixed)
+}
+
+/** Whole days finished after the fixed date; 0 when on time. */
+export function daysLate(task: Task): number {
+  return Math.max(0, daysBetween(task.fixed, task.completedOn))
+}
+
 /** Hours written up on `date`, rounded to one decimal. */
 export function hoursLoggedOn(log: EodUpdate[], date: string): number {
   const total = log.filter((entry) => entry.date === date).reduce((sum, entry) => sum + entry.hours, 0)
-  return Math.round(total * 10) / 10
+  return round1(total)
 }
 
 /** How many different tasks got an update on `date`. */
@@ -47,14 +70,13 @@ export type FinishVerdict = {
  */
 export function finishVerdict(fixedIso: string, finishedIso: string): FinishVerdict {
   const after = daysBetween(fixedIso, finishedIso)
-  const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
   if (after <= 0) {
     return {
       onTime: true,
       days: -after,
       headline: 'On time',
-      detail: after === 0 ? 'On the fixed date' : `${plural(-after)} before the fixed date`,
+      detail: after === 0 ? 'On the fixed date' : `${plural(-after, 'day', 'days')} before the fixed date`,
     }
   }
-  return { onTime: false, days: after, headline: 'Delayed', detail: `${plural(after)} after the fixed date` }
+  return { onTime: false, days: after, headline: 'Delayed', detail: `${plural(after, 'day', 'days')} after the fixed date` }
 }

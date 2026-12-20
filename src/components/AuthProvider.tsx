@@ -57,6 +57,17 @@ function deleteMessage(error: { code?: string; message?: string }): string {
   return 'Could not delete your account. Try again in a moment.'
 }
 
+// Where the emailed links bring the person back to. It must be in Supabase's Redirect URLs list.
+const appUrl = () => window.location.origin + import.meta.env.BASE_URL
+
+/** Forgets everything about an idle session on this device and leaves a note for the Login page. */
+function endIdleSession(): void {
+  leaveIdleNotice()
+  clearCache()
+  clearActive()
+  void supabase.auth.signOut().catch(() => {})
+}
+
 /**
  * Keeps track of who is signed in. Supabase saves the session in this browser (localStorage), so you stay signed in on
  * this device after closing the tab, and it renews the session by itself. Wrap the whole app in this.
@@ -74,10 +85,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return
         // A session saved on this device is only trusted if the person was here in the last 30 minutes.
         if (data.session && isIdleTooLong()) {
-          leaveIdleNotice()
-          clearCache()
-          clearActive()
-          void supabase.auth.signOut().catch(() => {})
+          endIdleSession()
           setSession(null)
           return
         }
@@ -104,10 +112,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!signedIn) return
     return watchIdle(() => {
-      leaveIdleNotice()
-      clearCache()
-      clearActive()
-      void supabase.auth.signOut().catch(() => {})
+      endIdleSession()
       setSession(null)
     })
   }, [signedIn])
@@ -131,8 +136,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
           options: {
             // Becomes the starting display name (see supabase/profile-defaults.sql).
             data: { full_name: name },
-            // The confirmation link brings the person back to the app. This address must be in Supabase's Redirect URLs list.
-            emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
+            emailRedirectTo: appUrl(),
           },
         })
         if (error) return { error: signUpMessage(error) }
@@ -148,8 +152,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       async sendPasswordReset(email) {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           // Supabase sends the person back here with the tokens in the address fragment; see src/lib/recovery.ts.
-          // This address must be in Supabase's Redirect URLs list or the link will not come back to the app.
-          redirectTo: window.location.origin + import.meta.env.BASE_URL,
+          redirectTo: appUrl(),
         })
         // A missing address is NOT reported: saying "no such account" would let anyone test who has signed up.
         if (error) {

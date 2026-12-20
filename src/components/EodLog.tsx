@@ -1,6 +1,7 @@
 import { statusNames } from '../data/tasks'
 import type { EodUpdate } from '../data/tasks'
 import { formatIso, weekdayOfIso } from '../lib/dates'
+import { hoursLoggedOn } from '../lib/taskStats'
 import { MOOD_COLOUR } from './moodColours'
 import { STATUS_COLOUR } from './statusColours'
 
@@ -11,8 +12,14 @@ type EodLogProps = {
 
 /** "EOD updates": the log grouped by day, newest first, with the hours logged each day. */
 export default function EodLog({ log, today }: EodLogProps) {
-  // Today is always listed, even before the first update is written. ISO dates sort correctly as text.
-  const dates = Array.from(new Set([today, ...log.map((entry) => entry.date)])).sort().reverse()
+  // Group once by day. Today is always listed, even before the first update is written. ISO dates sort correctly as text.
+  const byDate = new Map<string, EodUpdate[]>([[today, []]])
+  for (const entry of log) {
+    const day = byDate.get(entry.date)
+    if (day) day.push(entry)
+    else byDate.set(entry.date, [entry])
+  }
+  const dates = Array.from(byDate.keys()).sort().reverse()
 
   return (
     <section className="white box-border flex flex-[1_1_auto] flex-col gap-5 rounded-[34px] px-[30px] py-[26px]">
@@ -22,8 +29,8 @@ export default function EodLog({ log, today }: EodLogProps) {
       </div>
 
       {dates.map((date) => {
-        const entries = log.filter((entry) => entry.date === date)
-        const hours = Math.round(entries.reduce((sum, entry) => sum + entry.hours, 0) * 10) / 10
+        const entries = byDate.get(date) ?? []
+        const hours = hoursLoggedOn(entries, date)
         return (
           <div key={date} className="flex flex-col gap-3">
             <div className="flex flex-wrap justify-between gap-2 px-1 text-[13px] font-bold text-muted">

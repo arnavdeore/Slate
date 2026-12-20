@@ -32,18 +32,23 @@ export default function TasksDataProvider({ userId, children }: { userId: string
     setTasksState(update)
   }, [])
 
+  // Shows freshly loaded data, unless a page has edited the list since the request started.
+  const applyFresh = useCallback((data: { tasks: Task[]; log: EodUpdate[] }, startedAt: number) => {
+    if (edits.current === startedAt) {
+      setTasksState(data.tasks)
+      setEodLog(data.log)
+    }
+    lastFetch.current = Date.now()
+    setLoad('ready')
+    setRefreshError('')
+  }, [])
+
   const reload = useCallback(async (background: boolean): Promise<string | null> => {
     if (!background) setLoad('loading')
     const startedAt = edits.current
     try {
       const data = await loadTasksAndLog()
-      if (edits.current === startedAt) {
-        setTasksState(data.tasks)
-        setEodLog(data.log)
-      }
-      lastFetch.current = Date.now()
-      setLoad('ready')
-      setRefreshError('')
+      applyFresh(data, startedAt)
       return null
     } catch (error) {
       const message = errorMessage(error)
@@ -55,7 +60,7 @@ export default function TasksDataProvider({ userId, children }: { userId: string
       }
       return message
     }
-  }, [])
+  }, [applyFresh])
 
   // First load when the app opens. With a saved copy the screen is already showing, so a failure only sets the notice.
   useEffect(() => {
@@ -64,13 +69,7 @@ export default function TasksDataProvider({ userId, children }: { userId: string
     loadTasksAndLog()
       .then((data) => {
         if (!active) return
-        if (edits.current === startedAt) {
-          setTasksState(data.tasks)
-          setEodLog(data.log)
-        }
-        lastFetch.current = Date.now()
-        setLoad('ready')
-        setRefreshError('')
+        applyFresh(data, startedAt)
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -85,7 +84,7 @@ export default function TasksDataProvider({ userId, children }: { userId: string
     return () => {
       active = false
     }
-  }, [saved])
+  }, [saved, applyFresh])
 
   // Coming back to the tab after a while: refresh quietly, in case the data changed on another device.
   useEffect(() => {

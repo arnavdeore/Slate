@@ -1,4 +1,5 @@
 import type { MonthStats, Period, WeekStats } from '../data/performance'
+import { plural, round1 } from './format'
 
 export type PeriodSummary = {
   done: number
@@ -47,10 +48,6 @@ export type Insight = {
   tone: InsightTone
   title: string
   text: string
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
 }
 
 /**
@@ -208,6 +205,6 @@ export function summarise(months: MonthStats[], first: number, last: number): Pe
     tookLonger,
     faster: estimated - onEstimate - tookLonger,
     estimatePercent: percent(onEstimate, estimated),
-    averageDelayDays: lateCount ? Math.round((lateDays / lateCount) * 10) / 10 : 0,
+    averageDelayDays: lateCount ? round1(lateDays / lateCount) : 0,
   }
 }

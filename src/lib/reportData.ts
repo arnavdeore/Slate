@@ -2,6 +2,8 @@ import { categoryNames } from '../data/dashboard'
 import type { CategoryKey } from '../data/dashboard'
 import type { EodUpdate, Task } from '../data/tasks'
 import { daysBetween } from './dates'
+import { daysLate, finishedIn, metTentative } from './taskStats'
+import { plural, round1 } from './format'
 
 /*
  * Everything the Reports page shows is worked out here from the user's tasks and EOD updates. Plain maths, same rules as the
@@ -26,12 +28,6 @@ const MONTH_FULL = [
   'November',
   'December',
 ]
-
-const round1 = (value: number) => Math.round(value * 10) / 10
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
 
 export type MonthOption = { key: string; label: string }
 
@@ -121,18 +117,16 @@ export function buildMonthReport(
 ): MonthReport {
   const label = monthLabel(key)
 
-  const finishedTasks = tasks
-    .filter((task) => task.status === 'completed' && task.completedOn.startsWith(key))
-    .sort((a, b) => a.completedOn.localeCompare(b.completedOn) || a.title.localeCompare(b.title))
+  const finishedTasks = finishedIn(tasks, key).sort((a, b) => a.completedOn.localeCompare(b.completedOn) || a.title.localeCompare(b.title))
   const finished: FinishedRow[] = finishedTasks.map((task) => ({
     task,
-    daysLate: Math.max(0, daysBetween(task.fixed, task.completedOn)),
+    daysLate: daysLate(task),
   }))
 
   const late = finished.filter((row) => row.daysLate > 0).length
   const onTime = finished.length - late
   const lateDays = finished.reduce((sum, row) => sum + row.daysLate, 0)
-  const tentativeHit = finishedTasks.filter((task) => task.completedOn <= (task.tentative || task.fixed)).length
+  const tentativeHit = finishedTasks.filter(metTentative).length
   const onTimePercent = finished.length ? Math.round((onTime / finished.length) * 100) : null
 
   const entries = eodLog.filter((entry) => entry.date.startsWith(key))

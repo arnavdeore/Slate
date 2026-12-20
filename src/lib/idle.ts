@@ -80,10 +80,15 @@ export function clearIdleNotice(): void {
  */
 export function watchIdle(onIdle: () => void): () => void {
   let lastWrite = 0
+  let lastCheck = 0
   markActive()
 
   const onActivity = () => {
     const now = Date.now()
+    // Mouse movement fires constantly, so read storage at most once a second. After a sleep the gap is long, so the
+    // first event still checks.
+    if (now - lastCheck < 1_000) return
+    lastCheck = now
     // If the limit already passed (the tab was asleep), activity must NOT quietly revive the session: check first.
     if (isIdleTooLong(now)) {
       onIdle()

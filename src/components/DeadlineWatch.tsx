@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { categoryNames } from '../data/dashboard'
 import type { CategoryKey, DeadlineRow, DeadlineStatus } from '../data/dashboard'
 import { statusNames } from '../data/tasks'
+import { CATEGORY_STYLE } from './categoryStyles'
+import { STATUS_COLOUR } from './statusColours'
 
 type Filter = 'all' | 'overdue' | 'soon'
 
@@ -12,19 +14,13 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'soon', label: 'Next 7 days' },
 ]
 
-// Full class names are written out so Tailwind can see them.
-const BADGE: Record<CategoryKey, { initial: string; colour: string }> = {
-  dev: { initial: 'D', colour: 'bg-blue-pastel text-blue-dark' },
-  clean: { initial: 'C', colour: 'bg-green-pastel text-green-dark' },
-  mgmt: { initial: 'M', colour: 'bg-lavender-pastel text-lavender-dark' },
-  bi: { initial: 'P', colour: 'bg-amber-pastel text-amber-dark' },
-}
+const INITIAL: Record<CategoryKey, string> = { dev: 'D', clean: 'C', mgmt: 'M', bi: 'P' }
 
-// Only the colours live here. The words come from `statusNames` so this list can never drift from the board's labels.
+// Words and colours are the board's own; only "Overdue" exists just here.
 const STATUS: Record<DeadlineStatus, { label: string; colour: string }> = {
-  pending: { label: statusNames.pending, colour: 'bg-[#EEF1F6] text-muted-2' },
-  progress: { label: statusNames.progress, colour: 'bg-blue-pastel text-blue-dark' },
-  uat: { label: statusNames.uat, colour: 'bg-lavender-pastel text-lavender-dark' },
+  pending: { label: statusNames.pending, colour: STATUS_COLOUR.pending },
+  progress: { label: statusNames.progress, colour: STATUS_COLOUR.progress },
+  uat: { label: statusNames.uat, colour: STATUS_COLOUR.uat },
   overdue: { label: 'Overdue', colour: 'bg-red text-white' },
 }
 
@@ -99,15 +95,14 @@ export default function DeadlineWatch({ rows: allRows }: DeadlineWatchProps) {
 
       <div>
         {rows.map((row) => {
-          const badge = BADGE[row.category]
           const status = STATUS[row.status]
           return (
             <div key={row.id} className="flex items-center gap-3 border-t border-[rgba(35,43,94,0.08)] py-[11px]">
               <div
                 aria-hidden="true"
-                className={`flex h-10 w-10 flex-none items-center justify-center rounded-full text-sm font-extrabold ${badge.colour}`}
+                className={`flex h-10 w-10 flex-none items-center justify-center rounded-full text-sm font-extrabold ${CATEGORY_STYLE[row.category].chip}`}
               >
-                {badge.initial}
+                {INITIAL[row.category]}
               </div>
               <div className="flex min-w-0 flex-[1_1_auto] flex-col gap-0.5">
                 <span className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{row.title}</span>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { WeekStats } from '../data/performance'
 import { readWeek, weekPercent } from '../lib/performanceStats'
+import { plural } from '../lib/format'
 
 const PX_PER_TASK = 16
 
@@ -8,10 +9,6 @@ type WeeklyCompletionProps = {
   weeks: WeekStats[]
   /** Weeks before this index fall outside the chosen period and are faded. */
   firstInPeriod: number
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
 }
 
 const LEGEND = [
